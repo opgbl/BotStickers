@@ -203,7 +203,6 @@ const handler = async (message, sock, reply) => {
 
     let resultBuf;
     let sendMimetype;
-    let webpAnimated = false;
 
     const isZip = buf[0] === 0x50 && buf[1] === 0x4B && buf[2] === 0x03 && buf[3] === 0x04;
 
@@ -216,14 +215,14 @@ const handler = async (message, sock, reply) => {
       img.exif     = buildExif({ ...readExifJson(img.exif), 'sticker-pack-name': newName, 'sticker-pack-publisher': newPublisher });
       resultBuf    = await img.save(null);
       sendMimetype = 'image/webp';
-      webpAnimated = !!img.hasAnim;
     } else {
       return reply('*⚠️ Formato no reconocido*\n\nNo se reconoce el formato del sticker.');
     }
 
     const height     = origMeta?.height || 512;
     const width      = origMeta?.width  || 512;
-    const isAnimated = sendMimetype === 'application/was' || webpAnimated;
+    // Baileys detecta las WebP animadas, los Lottie hay que marcarlos aquí
+    const isAnimated = sendMimetype === 'application/was' ? true : undefined;
 
     const audioMsg = sendMimetype === 'image/webp'
       ? stickerMsg.audioMessage || findSoundStickerAudio(quotedContext(message)?.stanzaId)
@@ -231,10 +230,14 @@ const handler = async (message, sock, reply) => {
     if (audioMsg?.mediaKey) {
       const audio = await downloadAudio(audioMsg);
       if (audio) {
-        await sendSoundSticker(sock, chat, {
-          sticker: resultBuf, audio, seconds: audioMsg.seconds, waveform: audioMsg.waveform,
-        }, { quoted: message });
-        return;
+        try {
+          await sendSoundSticker(sock, chat, { sticker: resultBuf, audio }, { quoted: message });
+          return;
+        } catch (e) {
+          // Baileys rechaza audios de más de 1 MB o 30 s, en ese caso se envía sin sonido
+          if (e?.output?.statusCode !== 400) throw e;
+          logger.warn(`[s-name] Se envía sin sonido: ${e.message}`);
+        }
       }
     }
 

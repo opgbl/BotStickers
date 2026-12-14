@@ -26,11 +26,10 @@ ffmpeg.setFfmpegPath(resolveFfmpegPath());
 const MAX_STICKER_JOBS = 30;
 const FFMPEG_TIMEOUT = 2 * 60 * 1000;
 const DOWNLOAD_TIMEOUT = 2 * 60 * 1000;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 15 * 1024 * 1024;
 const STICKER_SIZE = 512;
 const TARGET_ANIMATED = (Number(process.env.STICKER_MAX_KB) || 1000) * 1024;
 const TARGET_STATIC = 280 * 1024;
-const WAVEFORM_BARS = 32;
 const FONT_SIZE = 48;
 const MAX_CHARS_PER_LINE = 13;
 const PACK_NAME = 'OPglobalBOT';
@@ -336,31 +335,6 @@ function oggOpusDuration(buf) {
   }
 }
 
-async function audioWaveform(oggPath) {
-  const pcmPath = filepathTemp('stk_pcm', '.pcm');
-  try {
-    await runFfmpeg(oggPath, ['-f', 's16le', '-ac', '1', '-ar', '8000'], pcmPath);
-    const pcm = await fs.readFile(pcmPath);
-    const samples = pcm.length >> 1;
-    if (!samples) return null;
-    const per = Math.max(1, Math.floor(samples / WAVEFORM_BARS));
-    const peaks = new Array(WAVEFORM_BARS).fill(0);
-    for (let b = 0; b < WAVEFORM_BARS; b++) {
-      const end = Math.min(samples, (b + 1) * per);
-      for (let i = b * per; i < end; i++) {
-        const v = Math.abs(pcm.readInt16LE(i * 2));
-        if (v > peaks[b]) peaks[b] = v;
-      }
-    }
-    const max = Math.max(...peaks) || 1;
-    return Buffer.from(peaks.map((p) => Math.round((p / max) * 99)));
-  } catch {
-    return null;
-  } finally {
-    await fs.unlink(pcmPath).catch(() => {});
-  }
-}
-
 function audioLeadSeconds(input) {
   return new Promise((resolve) => {
     execFile(resolveFfprobePath(), [
@@ -407,8 +381,7 @@ async function extractAudio(input, duration) {
     const audio = await fs.readFile(output);
     const real = oggOpusDuration(audio);
     if (audio.length <= 1024 || (real !== null && real < 0.3)) return null;
-    const waveform = await audioWaveform(output);
-    return { audio, seconds: Math.max(1, Math.round(real ?? duration)), waveform };
+    return { audio, seconds: Math.max(1, Math.round(real ?? duration)) };
   } catch (e) {
     if (!/stream/i.test(e.message)) logger.warn(`[#s] No se pudo extraer el audio: ${e.message}`);
     return null;

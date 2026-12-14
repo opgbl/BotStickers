@@ -21,7 +21,8 @@ function unwrapOnce(m) {
     m.associatedChildMessage?.message ||
     m.groupStatusMessage?.message ||
     m.groupStatusMessageV2?.message ||
-    m.botInvokeMessage?.message
+    m.botInvokeMessage?.message ||
+    m.audioStickerMessage?.message
   );
 }
 

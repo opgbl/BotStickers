@@ -1,10 +1,15 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const logger = require('./logger');
 
 // Estas claves cambian con casi cada mensaje, así que se guardan en lote en vez de esperar al disco en cada uno.
 // Las demás (pre-key, app-state...) se escriben al momento, porque perderlas rompería la sesión.
 const DEFERRED_TYPES = new Set(['session', 'sender-key', 'sender-key-memory', 'device-list', 'tctoken']);
+// Baileys guarda un secreto por mensaje para descifrar votos y reacciones cifradas, y nunca los borra.
+// El bot no usa nada de eso, así que no se guardan.
+const SKIPPED_TYPES = new Set(['message-secret']);
 const FLUSH_MS = 1000;
 const EXIT_TIMEOUT_MS = 5000;
 
@@ -56,6 +61,7 @@ function schedule() {
 
 const keyStore = {
   async get(type, ids) {
+    if (SKIPPED_TYPES.has(type)) return {};
     const data = {};
     const missing = [];
     for (const id of ids) {
@@ -71,6 +77,7 @@ const keyStore = {
   async set(data) {
     const now = {};
     for (const type in data) {
+      if (SKIPPED_TYPES.has(type)) continue;
       if (!DEFERRED_TYPES.has(type)) {
         now[type] = data[type];
         continue;
@@ -86,6 +93,14 @@ const keyStore = {
 function useKeyWriteBehind(fileKeys) {
   store = fileKeys;
   return keyStore;
+}
+
+// Borra las claves que se guardaron antes de filtrarlas
+async function removeSkippedKeyFiles(dir) {
+  const names = await fs.promises.readdir(dir).catch(() => []);
+  const old = names.filter((n) => [...SKIPPED_TYPES].some((t) => n.startsWith(`${t}-`)));
+  for (const n of old) await fs.promises.unlink(path.join(dir, n)).catch(() => {});
+  if (old.length) logger.info(`Se borraron ${old.length} claves de sesión que el bot no usa.`);
 }
 
 // Se llama antes de borrar la carpeta de sesión, cuando las claves en espera ya no sirven.
@@ -110,4 +125,4 @@ function installExitFlush() {
   }
 }
 
-module.exports = { useKeyWriteBehind, discardPendingKeys, flushPendingKeys, installExitFlush };
+module.exports = { useKeyWriteBehind, discardPendingKeys, removeSkippedKeyFiles, flushPendingKeys, installExitFlush };

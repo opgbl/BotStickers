@@ -12,7 +12,7 @@ const { checkRateLimit, shouldNotifyLimit, rateLimitMessage, HEAVY_COMMANDS, STI
 const { isOwner, isOwnerMessage, addOwner, OWNERS } = require('./config/owner');
 const { isChatAllowed, getSetting } = require('./config/settings');
 const { findLink } = require('./utils/linkMedia');
-const { installSoundStickerSupport, rememberSoundSticker } = require('./utils/soundSticker');
+const { rememberSoundSticker } = require('./utils/soundSticker');
 const { installSendLimiter } = require('./utils/sendLimiter');
 const { installGroupCache, cachedGroupMetadata, getCachedGroupMetadata } = require('./utils/groupCache');
 const { startTempCleaner } = require('./utils/tempCleaner');
@@ -21,7 +21,7 @@ const { installPendingProgress, watchConfirmations } = require('./utils/pendingP
 const { installOfflineBatch, countConfirmations } = require('./utils/offlineBatch');
 const { createLoadProfile } = require('./utils/loadProfile');
 const { logUploadErrors, uploadAgent } = require('./utils/mediaUpload');
-const { useKeyWriteBehind, discardPendingKeys, installExitFlush } = require('./utils/keyWriteBehind');
+const { useKeyWriteBehind, discardPendingKeys, removeSkippedKeyFiles, installExitFlush } = require('./utils/keyWriteBehind');
 const { installFluentFfmpegQueue, runWithPriority } = require('./utils/ffmpegQueue');
 installFluentFfmpegQueue();
 
@@ -37,6 +37,7 @@ let pairingNumber = (process.env.PAIRING_NUMBER || '').replace(/\D/g, '');
 let pairingAsked = !!pairingNumber;
 let sessionReset = false;
 let wasConnected = false;
+let skippedKeysRemoved = false;
 
 function isLinked(creds) {
   return !!(creds.registered || creds.account);
@@ -349,7 +350,6 @@ async function connectToWhatsApp() {
       Browsers,
       proto,
     } = baileys;
-    installSoundStickerSupport(proto, logger);
 
     const baileysLogger = DEBUG_RECEIVE
       ? pino({ level: 'debug' }, pino.destination(path.join(__dirname, 'logs', 'baileys-debug.log')))
@@ -365,6 +365,10 @@ async function connectToWhatsApp() {
       discardPendingKeys();
       fs.rmSync(AUTH_DIR, { recursive: true, force: true });
       ({ state, saveCreds } = await useMultiFileAuthState(AUTH_DIR));
+    }
+    if (!skippedKeysRemoved) {
+      skippedKeysRemoved = true;
+      removeSkippedKeyFiles(AUTH_DIR);
     }
     if (!isLinked(state.creds) && !pairingAsked) {
       pairingAsked = true;
@@ -469,6 +473,15 @@ async function connectToWhatsApp() {
           if (!pairingAsked) pairingNumber = '';
           reconnectAttempts = 0;
           scheduleReconnect();
+          return;
+        }
+
+        // Otra copia abrió esta misma sesión. Si se reconecta, las dos se quitan la sesión sin parar
+        if (code === DisconnectReason.connectionReplaced) {
+          activeSession = newCommandSession();
+          wakeSession(session);
+          logger.error('Otra copia del bot abrió esta misma sesión, así que esta se detiene.');
+          console.log('Cierra la otra copia y vuelve a abrir el bot si quieres usar esta.');
           return;
         }
 

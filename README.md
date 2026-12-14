@@ -145,7 +145,7 @@ chats privados.
 | `#paquete "nombre"` | Cambia el paquete y deja los stickers sin autor |
 | `#paquete reset` | Vuelve al paquete y al autor de siempre |
 | `#duracion` | Muestra cuánto duran los stickers de video del dueño y de los usuarios |
-| `#duracion <segundos>` | Cambia cuánto duran los stickers de video del dueño, de 5 a 30 s (vienen en 20) |
+| `#duracion <segundos>` | Cambia cuánto duran los stickers de video del dueño, de 5 a 30 s (vienen en 30) |
 | `#duracion todos on` / `#duracion todos off` | Deja que los usuarios hagan stickers igual de largos que el dueño, o los regresa a 12 s |
 
 El número de `#permitir` y `#quitar` es el que aparece en `#listagrupos`.
@@ -238,7 +238,7 @@ De Pinterest acepta pines de video y de imagen, también los links cortos
 
 El video puede pesar hasta 50MB y durar hasta 2 minutos (en Instagram no
 se revisa la duración). El sticker usa los primeros 12 segundos si lo
-hace un usuario y 20 si lo hace el dueño (se cambia con `#duracion`). Entre más largo el
+hace un usuario y 30 si lo hace el dueño (se cambia con `#duracion`). Entre más largo el
 sticker, más se comprime para que no pase de 1 MB.
 
 **Links:** `#s <link>` necesita [yt-dlp](https://github.com/yt-dlp/yt-dlp) para TikTok,

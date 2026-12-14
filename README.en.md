@@ -146,7 +146,7 @@ or private chats.
 | `#paquete "name"` | Changes the pack and leaves the stickers with no author |
 | `#paquete reset` | Goes back to the usual pack and author |
 | `#duracion` | Shows how long the owner's and users' video stickers last |
-| `#duracion <seconds>` | Changes how long the owner's video stickers last, from 5 to 30 s (20 by default) |
+| `#duracion <seconds>` | Changes how long the owner's video stickers last, from 5 to 30 s (30 by default) |
 | `#duracion todos on` / `#duracion todos off` | Lets users make stickers as long as the owner's, or sets them back to 12 s |
 
 The number for `#permitir` and `#quitar` is the one shown in
@@ -244,7 +244,7 @@ short links. Whole boards are not supported.
 
 The video can be up to 50MB and up to 2 minutes long (Instagram videos
 aren't checked for length). The sticker uses the first 12 seconds when a user
-makes it and 20 when the owner does (change it with `#duracion`). The longer the
+makes it and 30 when the owner does (change it with `#duracion`). The longer the
 sticker, the more it gets compressed so it stays under 1 MB.
 
 **Links:** `#s <link>` needs [yt-dlp](https://github.com/yt-dlp/yt-dlp) for TikTok,

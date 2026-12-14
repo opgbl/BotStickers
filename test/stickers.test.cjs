@@ -70,35 +70,35 @@ test('un fallo al crear temporales avisa y libera el cupo de conversión en cada
 });
 
 test('el mensaje enviado contiene un sticker con sus dimensiones reales y su pista de audio', async () => {
-  const { proto } = await import('@whiskeysockets/baileys');
-  const { installSoundStickerSupport, sendSoundSticker } = loadWith('../utils/soundSticker', {
+  const { proto, generateWAMessageContent, normalizeMessageContent } = await import('@whiskeysockets/baileys');
+  const { sendSoundSticker, findSoundStickerAudio } = loadWith('../utils/soundSticker', {
     fs: { readFileSync: () => '{}', promises: { writeFile: async () => {} } },
   });
-  installSoundStickerSupport(proto);
   const img = await Image.getEmptyImage(true);
   img.convertToAnim();
   const frame = await Image.generateFrame({ img: await Image.getEmptyImage() });
   const sticker = await img.save(null, { width: 12, height: 8, frames: [frame, frame] });
-  const messages = [];
+  // Ogg Opus de 1 s en silencio, como el que sale de extractAudio
+  const audio = Buffer.from('T2dnUwACAAAAAAAAAAAAAAAAAAAAAAIotXIBE09wdXNIZWFkAQE4AYC7AAAAAABPZ2dTAAAAAAAAAAAAAAAAAAABAAAASZW+VAEuT3B1c1RhZ3MGAAAAZmZtcGVnAQAAABQAAABlbmNvZGVyPUxhdmMgbGlib3B1c09nZ1MAAIC7AAAAAAAAAAAAAAIAAAAKgBc+MgcGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGCAvmOyOrYAgIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxggIrLMOxk9nZ1MABLi8AAAAAAAAAAAAAAMAAADEnFduAQYICKyzDsY=', 'base64');
+  const upload = async (_, { mediaType }) => ({ mediaUrl: 'https://example.invalid/' + mediaType, directPath: '/' + mediaType });
   const sock = {
-    user: { id: '100@s.whatsapp.net' },
-    waUploadToServer: async (_, { mediaType }) => ({ mediaUrl: 'https://example.invalid/' + mediaType, directPath: '/' + mediaType }),
-    async relayMessage(_, content) {
-      assert.equal(Object.hasOwn(content, 'audioStickerMessage'), true);
-      assert.equal(Object.hasOwn(content, 'stickerMessage'), false);
-      messages.push(proto.Message.decode(proto.Message.encode(content).finish()));
+    async sendMessage(jid, content) {
+      const built = await generateWAMessageContent(content, { upload, jid });
+      const message = proto.Message.decode(proto.Message.encode(built).finish());
+      return { key: { remoteJid: jid, id: 'ENVIADO' }, message };
     },
   };
-  await sendSoundSticker(sock, '200@s.whatsapp.net', { sticker, audio: Buffer.from('pista de prueba'), seconds: 1 });
-  assert.equal(messages.length, 1);
-  assert.equal(messages[0].audioMessage, null);
-  const visual = messages[0].stickerMessage;
+  const sent = await sendSoundSticker(sock, '200@s.whatsapp.net', { sticker, audio });
+  assert.ok(sent.message.audioStickerMessage);
+  assert.ok(!sent.message.stickerMessage);
+  const visual = normalizeMessageContent(sent.message).stickerMessage;
   assert.equal(visual.directPath, '/sticker');
   assert.equal(visual.width, 12);
   assert.equal(visual.height, 8);
   assert.equal(visual.isAnimated, true);
   assert.equal(visual.audioMessage.directPath, '/audio');
   assert.equal(visual.audioMessage.seconds, 1);
+  assert.equal(findSoundStickerAudio('ENVIADO').directPath, '/audio');
 });
 
 function loadSendLimiter() {
@@ -183,4 +183,24 @@ test('una reacción con rate-overlimit no se reintenta', async (t) => {
   await advance(t, 1000);
   assert.equal(done, true);
   assert.equal(calls, 1);
+});
+
+test('un sticker con sonido recibido se lee como sticker con su audio', async () => {
+  const { proto } = await import('@whiskeysockets/baileys');
+  const { unwrapMessage } = require('../utils/common');
+  const raw = proto.Message.encode({
+    audioStickerMessage: { message: { stickerMessage: { directPath: '/sticker', audioMessage: { directPath: '/audio', seconds: 2 } } } },
+  }).finish();
+  const sticker = unwrapMessage(proto.Message.decode(raw))?.stickerMessage;
+  assert.equal(sticker?.directPath, '/sticker');
+  assert.equal(sticker?.audioMessage?.directPath, '/audio');
+});
+
+test('los secretos de mensajes no se guardan en la sesión', async () => {
+  const { useKeyWriteBehind } = require('../utils/keyWriteBehind');
+  const writes = [];
+  const keys = useKeyWriteBehind({ get: async () => ({ x: 1 }), set: async (d) => writes.push(d) });
+  await keys.set({ 'message-secret': { a: { secret: 1 } }, 'pre-key': { 1: { k: 1 } } });
+  assert.deepEqual(writes, [{ 'pre-key': { 1: { k: 1 } } }]);
+  assert.deepEqual(await keys.get('message-secret', ['a']), {});
 });

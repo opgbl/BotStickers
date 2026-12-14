@@ -1,12 +1,9 @@
 'use strict';
 
-const { installFastVerify } = require('./fastVerify');
-
 let baileysPromise;
 
 function loadBaileys() {
   if (!baileysPromise) {
-    installFastVerify();
     baileysPromise = import('@whiskeysockets/baileys').catch(error => {
       baileysPromise = null;
       throw error;

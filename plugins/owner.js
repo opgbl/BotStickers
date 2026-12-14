@@ -216,13 +216,17 @@ function durationStatus() {
     '',
     '*Duración actual*',
     `› Dueño: hasta ${own} s.`,
-    `› Usuarios: hasta ${stickerSeconds(false)} s.`,
+    forAll
+      ? `› Usuarios: hasta ${own} s, igual que el dueño.`
+      : `› Usuarios: hasta ${STICKER_SECONDS.member} s, fijo.`,
     '',
     '*Comandos disponibles*',
-    `› \`#duracion <segundos>\` — Cambiar la duración del dueño (${STICKER_SECONDS.min} a ${STICKER_SECONDS.max} s).`,
     forAll
-      ? `› \`#duracion todos off\` — Restablecer el límite de usuarios a ${STICKER_SECONDS.member} s.`
-      : `› \`#duracion todos on\` — Permitir a los usuarios crear stickers de hasta ${own} s.`,
+      ? `› \`#duracion <segundos>\` — Cambiar la duración del dueño y de los usuarios (${STICKER_SECONDS.min} a ${STICKER_SECONDS.max} s).`
+      : `› \`#duracion <segundos>\` — Cambiar la duración del dueño (${STICKER_SECONDS.min} a ${STICKER_SECONDS.max} s). Los usuarios se quedan en ${STICKER_SECONDS.member} s.`,
+    forAll
+      ? `› \`#duracion todos off\` — Regresar a los usuarios a ${STICKER_SECONDS.member} s.`
+      : '› `#duracion todos on` — Dar a los usuarios la misma duración que el dueño.',
     '',
     '_Los stickers más largos se generan con menor calidad para no superar 1 MB._',
   ].join('\n');
@@ -240,7 +244,7 @@ function setDuration(reply, arg, arg2) {
     }
     setSetting('longForAll', on);
     return reply(on
-      ? `*✅ Duración extendida para usuarios*\n\nLos usuarios también podrán crear stickers de video de hasta *${stickerSeconds(false)} s*.\n\n_Para restablecer el límite a ${STICKER_SECONDS.member} s:_ \`#duracion todos off\``
+      ? `*✅ Duración extendida para usuarios*\n\nLos usuarios también podrán crear stickers de video de hasta *${stickerSeconds(false)} s*.\n\n_Desde ahora, \`#duracion <segundos>\` cambia la duración del dueño y de los usuarios._\n\n_Para regresarlos a ${STICKER_SECONDS.member} s:_ \`#duracion todos off\``
       : `*✅ Duración restablecida*\n\nLos stickers de video de los usuarios vuelven a tener una duración máxima de *${stickerSeconds(false)} s*.\n\n_Para compartir la duración del dueño:_ \`#duracion todos on\``);
   }
   const n = /^\d+s?$/.test(arg) ? parseInt(arg, 10) : NaN;
@@ -248,11 +252,13 @@ function setDuration(reply, arg, arg2) {
     return reply(`*⚠️ Duración inválida*\n\nIntroduce un número entre ${STICKER_SECONDS.min} y ${STICKER_SECONDS.max} segundos.\n\n_Ejemplo:_ \`#duracion 20\``);
   }
   setSetting('stickerSeconds', n);
+  const forAll = getSetting('longForAll') === true;
   return reply([
     '*✅ Duración actualizada*',
     '',
     `› Dueño: hasta ${n} s.`,
-    `› Usuarios: hasta ${stickerSeconds(false)} s.`,
+    forAll ? `› Usuarios: hasta ${n} s, igual que el dueño.` : `› Usuarios: hasta ${STICKER_SECONDS.member} s, sin cambios.`,
+    ...(forAll ? [] : ['', `_Para dar a los usuarios los mismos ${n} s:_ \`#duracion todos on\``]),
   ].join('\n'));
 }
 

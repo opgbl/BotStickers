@@ -82,13 +82,13 @@ async function startBot(onCommand = noop, { linked = true, pairingNumber, reques
     './utils/offlineBatch': { installOfflineBatch: noop, countConfirmations: noop },
     './utils/mediaUpload': { logUploadErrors: noop, uploadAgent: undefined },
     './utils/loadProfile': { createLoadProfile: () => ({ wrapLogger: noop, install: noop }) },
-    './utils/keyWriteBehind': { useKeyWriteBehind: keys => keys, discardPendingKeys: noop, installExitFlush: noop },
+    './utils/keyWriteBehind': { useKeyWriteBehind: keys => keys, discardPendingKeys: noop, removeSkippedKeyFiles: noop, installExitFlush: noop },
     './utils/quietSignal': { installQuietSignal: noop },
     './utils/rateLimit': {
       checkRateLimit: () => ({ limited: false }), shouldNotifyLimit: () => false, HEAVY_COMMANDS: new Set(), STICKER_COMMANDS: new Set(),
     },
     './utils/sendLimiter': require('../utils/sendLimiter'),
-    './utils/soundSticker': { installSoundStickerSupport: noop, rememberSoundSticker: noop },
+    './utils/soundSticker': { rememberSoundSticker: noop },
     './utils/tempCleaner': { startTempCleaner: noop },
   };
   vm.runInNewContext(indexSource, {

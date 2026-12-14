@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const SETTINGS_FILE = path.join(__dirname, 'settings.json');
-const STICKER_SECONDS = { min: 5, max: 30, owner: 20, member: 12 };
+const STICKER_SECONDS = { min: 5, max: 30, owner: 30, member: 12 };
 const DEFAULTS = {
   groups: true, private: true, rateLimit: false, allowedGroups: [], packName: null, packAuthor: null,
   stickerSeconds: STICKER_SECONDS.owner, longForAll: false,
