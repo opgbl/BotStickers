@@ -43,16 +43,16 @@ if exist ".git" (
 )
 :skipupdate
 
-node -e "const d=Object.keys(require('./package.json').dependencies||{});process.exit(d.some(x=>!require('fs').existsSync('node_modules/'+x+'/package.json'))?1:0)"
-if errorlevel 1 (
-  echo Instalando dependencias...
-  call npm install --omit=dev --no-audit --no-fund
-  if errorlevel 1 (
-    echo No se pudieron instalar las dependencias. Revisa tu internet.
-    pause
-    exit /b 1
-  )
-)
+node utils\checkDeps.js
+if not errorlevel 1 goto loop
+if errorlevel 2 (set "DEPS_OLD=1") else set "DEPS_OLD="
+echo Instalando dependencias...
+call npm install --omit=dev --no-audit --no-fund
+if not errorlevel 1 goto loop
+if defined DEPS_OLD goto loop
+echo No se pudieron instalar las dependencias. Revisa tu internet.
+pause
+exit /b 1
 
 :loop
 node index.js

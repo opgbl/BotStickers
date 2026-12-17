@@ -58,6 +58,14 @@ function version() {
   return sha ? ` · ${sha.slice(0, 7)}` : '';
 }
 
+function baileysVersion() {
+  try {
+    return JSON.parse(read('node_modules', '@whiskeysockets', 'baileys', 'package.json')).version;
+  } catch {
+    return 'no instalado';
+  }
+}
+
 function groupsText() {
   if (getSetting('groups') === false) return 'Solo el dueño · Grupos desactivados';
   const n = (getSetting('allowedGroups') || []).length;
@@ -94,6 +102,7 @@ async function printBanner() {
   console.log([
     ...title,
     ...row('Runtime', `Node ${process.versions.node}`),
+    ...row('Baileys', baileysVersion()),
     ...row('Motores', `ffmpeg: ${ffmpeg} · yt-dlp: ${ytDlp}`),
     `${bar('├─')} Configuración`,
     ...row('Grupos', groupsText()),

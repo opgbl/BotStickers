@@ -145,14 +145,11 @@ if [ "$IS_TERMUX" != 1 ] && ! command -v instaloader >/dev/null && [ ! -x bin/in
   echo "Opcional: para stickers desde links de Instagram instala instaloader: pipx install instaloader"
 fi
 
-MISSING=$(node -e '
-  const deps = Object.keys(require("./package.json").dependencies || {});
-  const fs = require("fs");
-  console.log(deps.filter((d) => !fs.existsSync(`node_modules/${d}/package.json`)).join(" "));
-')
-if [ -n "$MISSING" ]; then
+node utils/checkDeps.js
+DEPS=$?
+if [ "$DEPS" -ne 0 ]; then
   echo "Instalando dependencias..."
-  npm install --omit=dev --no-audit --no-fund || { echo "No se pudieron instalar las dependencias. Revisa tu internet."; exit 1; }
+  npm install --omit=dev --no-audit --no-fund || [ "$DEPS" -eq 2 ] || { echo "No se pudieron instalar las dependencias. Revisa tu internet."; exit 1; }
 fi
 
 command -v termux-wake-lock >/dev/null && termux-wake-lock
