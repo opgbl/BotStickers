@@ -103,11 +103,13 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | Command | What it does |
 | --- | --- |
 | `#menu` | Shows the list of commands |
-| `#s` | Turns a photo or video into a sticker |
+| `#s` | Turns a photo or video into a sticker, cropped square (1:1) |
+| `#s completo` | Same, but with the whole photo or video (not cropped) |
 | `#s "hola"` | Sticker with the text "hola" at the bottom |
 | `#s <link>` | Sticker from a link (TikTok, Facebook, X, YouTube, Instagram or Pinterest), cropped square and centered |
 | `#s <link> completo` | Same, but with the whole video centered (not cropped) |
-| `#s+a` | Video sticker with sound |
+| `#s+a` | Video sticker with sound, cropped square (1:1) |
+| `#s+a completo` | Same, but with the whole video (not cropped) |
 | `#s+a <link>` | Sticker with sound from a link |
 | `#toimg` | Sticker to image |
 | `#tomp4` | Animated sticker to video |

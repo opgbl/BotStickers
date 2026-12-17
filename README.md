@@ -103,11 +103,13 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | Comando | Qué hace |
 | --- | --- |
 | `#menu` | Muestra la lista de comandos |
-| `#s` | Convierte una foto o video en sticker |
+| `#s` | Convierte una foto o video en sticker, recortado cuadrado (1:1) |
+| `#s completo` | Igual, pero con la foto o el video entero (sin recortar) |
 | `#s "hola"` | Sticker con el texto "hola" abajo |
 | `#s <link>` | Sticker desde un link (TikTok, Facebook, X, YouTube, Instagram o Pinterest), recortado cuadrado y centrado |
 | `#s <link> completo` | Igual, pero con el video completo centrado (sin recortar) |
-| `#s+a` | Sticker de video con sonido |
+| `#s+a` | Sticker de video con sonido, recortado cuadrado (1:1) |
+| `#s+a completo` | Igual, pero con el video entero (sin recortar) |
 | `#s+a <link>` | Sticker con sonido desde un link |
 | `#toimg` | Sticker a imagen |
 | `#tomp4` | Sticker animado a video |

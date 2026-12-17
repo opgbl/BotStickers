@@ -392,6 +392,8 @@ async function detectBorders(file) {
   }
 }
 
+const SQUARE_CROP = `crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*${TOP_BIAS}'`;
+
 /**
  * Filtro previo al escalado del sticker: quita bordes y, salvo que pidan "completo",
  * recorta un cuadrado. En videos horizontales queda centrado; en verticales se carga
@@ -401,11 +403,11 @@ async function buildLinkFilter(file, full) {
   const parts = [];
   const borders = await detectBorders(file);
   if (borders) parts.push(borders);
-  if (!full) parts.push(`crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*${TOP_BIAS}'`);
+  if (!full) parts.push(SQUARE_CROP);
   return parts.join(',') || null;
 }
 
 module.exports = {
-  findLink, isAllowedLink, parseLinkBody, downloadLink, buildLinkFilter, missingToolMsg, MISSING_MSG, IG_MISSING_MSG, SITES_TEXT,
+  findLink, isAllowedLink, parseLinkBody, downloadLink, buildLinkFilter, SQUARE_CROP, missingToolMsg, MISSING_MSG, IG_MISSING_MSG, SITES_TEXT,
   ytDlpPath,
 };

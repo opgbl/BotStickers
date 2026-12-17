@@ -1,4 +1,5 @@
 node_modules/
+package-lock.json
 baileys_auth_info/
 config/owners.json
 qr.txt

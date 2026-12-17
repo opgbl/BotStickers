@@ -15,7 +15,7 @@ const {
   FfmpegBusyError, hasPriority, withQueueNotice, execFfmpeg, logSystemKill, systemKillError,
 } = require('../utils/ffmpegQueue');
 const {
-  findLink, parseLinkBody, downloadLink, buildLinkFilter, missingToolMsg, MISSING_MSG, IG_MISSING_MSG,
+  findLink, parseLinkBody, downloadLink, buildLinkFilter, SQUARE_CROP, missingToolMsg, MISSING_MSG, IG_MISSING_MSG,
 } = require('../utils/linkMedia');
 
 const { execFile } = require('child_process');
@@ -174,6 +174,13 @@ function parseOverlayText(body) {
   const match = body.match(/^#s(?:ticker|tiker|\+a)?\s+["“”]([^"“”]+)["“”]/iu)
     || body.match(/^#s(?:ticker|tiker|\+a)?\s+(.+)/iu);
   return match?.[1]?.trim() || null;
+}
+
+function parseMediaBody(body) {
+  const quoted = /["“”][^"“”]+["“”]/g;
+  const full = /^#\S+\s+completo$/i.test(body.replace(quoted, ' ').trim());
+  const overlayText = parseOverlayText(full ? `#s ${body.match(quoted)?.[0] || ''}` : body);
+  return { full, overlayText };
 }
 
 function getQuotedMessage(m) {
@@ -554,8 +561,9 @@ const handler = async (message, sock, reply, _isGroup, _body, owner = false) => 
 
   let input;
   try {
+    const { full, overlayText } = parseMediaBody(body);
     input = filepathTemp('stk_in', `.${media.ext}`);
-    logCreating(message, stickerKind(media, withSound), parseOverlayText(body));
+    logCreating(message, stickerKind(media, withSound), overlayText);
     sendReaction(sock, message, '⏳');
     try {
       await downloadMedia(media.content, media.type, input);
@@ -565,8 +573,8 @@ const handler = async (message, sock, reply, _isGroup, _body, owner = false) => 
     }
 
     await withQueueNotice(queueReply(reply), () => makeAndSendSticker({
-      sock, message, reply, input, isVideo: media.isVideo, overlayText: parseOverlayText(body),
-      withSound, creatorName, seconds: media.content.seconds, maxSeconds,
+      sock, message, reply, input, isVideo: media.isVideo, overlayText,
+      withSound, creatorName, seconds: media.content.seconds, maxSeconds, preFilter: full ? null : SQUARE_CROP,
     }));
   } catch (error) {
     if (error instanceof FfmpegBusyError) return sendReaction(sock, message, '🕐');
