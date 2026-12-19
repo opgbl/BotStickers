@@ -204,3 +204,37 @@ test('los secretos de mensajes no se guardan en la sesión', async () => {
   assert.deepEqual(writes, [{ 'pre-key': { 1: { k: 1 } } }]);
   assert.deepEqual(await keys.get('message-secret', ['a']), {});
 });
+
+test('el tramo se separa del link y del texto entre comillas', () => {
+  const { parseLinkBody } = require('../utils/linkMedia');
+  const parse = (args) => parseLinkBody(`#s+a https://youtu.be/abcdefghijk?t=5 ${args}`);
+  assert.deepEqual(parse('0:15-0:25 completo "hola"'), { body: '#s+a "hola"', full: true, range: { start: 15, end: 25 } });
+  assert.deepEqual(parse('1:02:03').range, { start: 3723, end: Infinity });
+  assert.deepEqual(parse('0:05 – 0:09').range, { start: 5, end: 9 });
+  assert.deepEqual(parse('"0:15"'), { body: '#s+a "0:15"', full: false, range: null });
+  assert.equal(parse('hola').range, null);
+  for (const bad of ['0:25-0:15', '0:0-1-00', '0:5-0:10', '0.15-0.25', '15-25', '0:75', '0:15 - 25', '0:15 a 0:25', '15-25 completo "hola"']) {
+    assert.throws(() => parse(bad), (e) => /Tramo inválido[^]*`#s\+a <link> 0:15-0:25`/.test(e.userMsg), bad);
+  }
+  for (const text of ['', '2026', '12-12-2026', 'te amo 24-7', 'a', '"15-25"']) assert.equal(parse(text).range, null, text);
+});
+
+test('el cartel de actualización queda alineado y reconoce toques y teclas', () => {
+  const { renderPoster, readAnswer } = require('../utils/updatePoster');
+  const plain = (_code, text) => text;
+  const lines = Array.from({ length: 10 }, (_, i) => `Cambio ${i + 1} con una descripción larga que ocupa más de una línea`);
+  for (const [columns, rows] of [[42, 15], [53, 25], [54, 50], [120, 30]]) {
+    const offer = { versions: '1111111 → 2222222', date: 'hace 12 días', count: 14, lines };
+    const poster = renderPoster(offer, columns, rows, plain);
+    assert.equal(new Set(poster.lines.slice(0, -1).map((l) => l.length)).size, 1);
+    assert.ok(poster.lines[0].length <= columns && poster.lines.length <= rows);
+    for (const { value, x1, x2, y1 } of poster.areas) {
+      assert.match(poster.lines[y1].slice(x1 - 1, x2), value ? /^│ +ACTUALIZAR +│$/ : /^│ +AHORA NO +│$/);
+      assert.equal(readAnswer(`\x1b[<0;${x1 + 3};${y1 + 1}M\x1b[<0;${x1 + 3};${y1 + 1}m`, poster.areas), value);
+    }
+    assert.equal(readAnswer('\x1b[<0;1;1M', poster.areas), null);
+    assert.equal(readAnswer('s', poster.areas), true);
+    assert.equal(readAnswer('N', poster.areas), false);
+    assert.equal(readAnswer('\r', poster.areas), null);
+  }
+});

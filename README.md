@@ -111,11 +111,13 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | `#s+a` | Sticker de video con sonido, recortado cuadrado (1:1) |
 | `#s+a completo` | Igual, pero con el video entero (sin recortar) |
 | `#s+a <link>` | Sticker con sonido desde un link |
+| `#s+a <link> 0:15-0:25` | Igual, pero solo con ese tramo del video. También con `#s <link>` |
 | `#toimg` | Sticker a imagen |
 | `#tomp4` | Sticker animado a video |
 | `#cmp3` | Video a MP3 |
 | `#recortar` | Recorta las dimensiones de un video a 1:1 |
 | `#s-audio` | Agrega o cambia el sonido de un sticker. Responde al sticker y luego al audio |
+| `#s-audio 0:15-0:25` | Igual, pero solo con esa parte del audio |
 | `#sr` | Reacciona a un mensaje con un sticker. Responde al sticker y luego al mensaje |
 | `#s-name "paquete" "autor"` | Cambia el nombre y el autor de un sticker |
 | `#s-name "paquete"` | Cambia el nombre de un sticker y lo deja sin autor |
@@ -224,6 +226,10 @@ Manda `#s` o `#s+a` seguido del link de un video, por ejemplo
 `#s https://vm.tiktok.com/...`. El bot baja el video, le quita los bordes
 negros y lo recorta en cuadrado. Si agregas `completo`, no lo recorta y el
 video sale entero. Con `#s+a` el sticker lleva el sonido del video.
+
+Para elegir qué parte usar, agrega el tiempo: `#s+a <link> 0:15-0:25` usa solo
+ese tramo, y `#s+a <link> 0:15` empieza ahí y sigue hasta la duración máxima.
+Si quieres escribir una hora como texto en el sticker, ponla entre comillas.
 
 Solo acepta links de TikTok, Facebook, X (Twitter), YouTube, Instagram y Pinterest. Con
 cualquier otro sitio responde que no está permitido.

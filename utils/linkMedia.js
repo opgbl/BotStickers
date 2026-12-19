@@ -10,11 +10,12 @@ const path = require('path');
 const { filepathTemp } = require('./common');
 const { resolveFfmpegPath } = require('./ffmpegBin');
 const { execFfmpeg } = require('./ffmpegQueue');
+const { takeRange, pastEndError } = require('./timeRange');
 
 const URL_RE = /https?:\/\/[^\s<>"“”]+/i;
 const MAX_DOWNLOAD = '50M';
 const MAX_LINK_SECONDS = 120;
-// De YouTube se bajan solo los primeros segundos (el sticker usa como mucho 30), así que
+// De YouTube se bajan solo los segundos necesarios (el sticker usa como mucho 30), así que
 // ahí no hay límite de duración.
 const YT_SECTION_SECONDS = 31;
 const DOWNLOAD_TIMEOUT_MS = 90 * 1000;
@@ -135,14 +136,16 @@ function findLink(text) {
 }
 
 /**
- * Quita el link y la palabra "completo" del mensaje.
- * @returns {{ body: string, full: boolean }} body limpio (sigue empezando por el comando) y si pidió el video completo
+ * Quita el link, el tramo y la palabra "completo" del mensaje.
+ * @returns {{ body: string, full: boolean, range: object|null }} body limpio (sigue empezando por el comando), si pidió el video completo y el tramo
  */
 function parseLinkBody(text) {
-  const noLink = String(text || '').replace(URL_RE, ' ');
+  const raw = String(text || '');
+  const command = raw.split(/\s+/, 1)[0].toLowerCase();
+  const { body: noLink, range } = takeRange(raw.replace(URL_RE, ' '), `${command} <link>`);
   const full = /(^|\s)completo(\s|$)/i.test(noLink);
   const body = noLink.replace(/(^|\s)completo(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim();
-  return { body, full };
+  return { body, full, range };
 }
 
 function run(runner, bin, args, timeout) {
@@ -190,9 +193,9 @@ function downloadError(err, youtube = false) {
 
 /**
  * Descarga el link a un archivo temporal.
- * @returns {Promise<{ file: string, isVideo: boolean }>}
+ * @returns {Promise<{ file: string, isVideo: boolean, offset?: number }>} offset es el segundo en que empieza el archivo (YouTube se baja desde el tramo)
  */
-async function downloadLink(url) {
+async function downloadLink(url, from = 0) {
   if (!/^https?:\/\//i.test(url)) throw Object.assign(new Error('link inválido'), { userMsg: '*⚠️ Enlace inválido*\n\nComprueba que el enlace esté escrito correctamente.' });
   if (!isAllowedLink(url)) {
     throw Object.assign(new Error(`sitio no permitido: ${url}`), { userMsg: `*⚠️ Sitio no permitido*\n\nUtiliza un enlace de ${SITES_TEXT}.` });
@@ -212,7 +215,8 @@ async function downloadLink(url) {
     '-f', 'b/bv*+ba/bv*', '-S', 'res:540', '--merge-output-format', 'mp4',
     '-N', '4',
     ...(youtube
-      ? ['--download-sections', `*0-${YT_SECTION_SECONDS}`, '--break-match-filters', '!is_live']
+      ? ['--download-sections', `*${from}-${from + YT_SECTION_SECONDS}`, '--break-match-filters', '!is_live',
+        ...(from ? ['--match-filters', `duration >? ${from}`] : [])]
       : ['--max-filesize', MAX_DOWNLOAD, '--break-match-filters', `duration <=? ${MAX_LINK_SECONDS}`]),
     ...ffmpegLocationArgs(),
     '-o', `${base}.%(ext)s`,
@@ -234,6 +238,7 @@ async function downloadLink(url) {
       throw downloadError(err, youtube);
     }
     const file = out.stdout.trim().split('\n').pop()?.trim();
+    if (!file && youtube && from) throw pastEndError();
     if (!file) {
       throw Object.assign(new Error('yt-dlp no bajó el archivo (más grande que --max-filesize)'), { userMsg: VIDEO_TOO_BIG_MSG });
     }
@@ -241,7 +246,7 @@ async function downloadLink(url) {
       throw Object.assign(new Error('yt-dlp no dejó archivo'), { userMsg: '*❌ Error de descarga*\n\nNo se pudo descargar el contenido del enlace.' });
     }
     const ext = path.extname(file).slice(1).toLowerCase();
-    result = { file, isVideo: !IMAGE_EXTS.has(ext) };
+    result = { file, isVideo: !IMAGE_EXTS.has(ext), offset: youtube ? from : 0 };
     return result;
   } finally {
     await removeLeftovers(base, result?.file);
@@ -365,20 +370,20 @@ async function downloadInstagram(url) {
       await fsp.unlink(file).catch(() => {});
       throw Object.assign(new Error('instagram: archivo muy grande'), { userMsg: VIDEO_TOO_BIG_MSG });
     }
-    return { file, isVideo: !IMAGE_EXTS.has(ext) };
+    return { file, isVideo: !IMAGE_EXTS.has(ext), offset: 0 };
   } finally {
     await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
 /**
- * Detecta bordes negros/barras con cropdetect sobre los primeros segundos.
+ * Detecta bordes negros/barras con cropdetect sobre los primeros segundos del tramo.
  * @returns {Promise<string|null>} filtro "crop=w:h:x:y" o null si no hay bordes
  */
-async function detectBorders(file) {
+async function detectBorders(file, start) {
   try {
     const { stderr } = await run(execFfmpeg, resolveFfmpegPath(), [
-      '-hide_banner', '-t', '4', '-i', file, '-vf', 'cropdetect=limit=24:round=2:reset=0', '-an', '-f', 'null', '-',
+      '-hide_banner', '-ss', String(start), '-t', '4', '-i', file, '-vf', 'cropdetect=limit=24:round=2:reset=0', '-an', '-f', 'null', '-',
     ], CROPDETECT_TIMEOUT_MS);
     const all = [...stderr.matchAll(/crop=(\d+):(\d+):(\d+):(\d+)/g)];
     if (!all.length) return null;
@@ -399,9 +404,9 @@ const SQUARE_CROP = `crop='min(iw,ih)':'min(iw,ih)':'(iw-ow)/2':'(ih-oh)*${TOP_B
  * recorta un cuadrado. En videos horizontales queda centrado; en verticales se carga
  * hacia arriba (TOP_BIAS) porque ahí suelen ir las caras.
  */
-async function buildLinkFilter(file, full) {
+async function buildLinkFilter(file, full, start = 0) {
   const parts = [];
-  const borders = await detectBorders(file);
+  const borders = await detectBorders(file, start);
   if (borders) parts.push(borders);
   if (!full) parts.push(SQUARE_CROP);
   return parts.join(',') || null;

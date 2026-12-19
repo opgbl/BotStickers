@@ -7,10 +7,11 @@ const logger = require('../utils/logger');
 const { downloadContentFromMessage } = require('../utils/baileys');
 const { downloadToFile } = require('../utils/downloadFile');
 const { sendReaction, unwrapMessage, filepathTemp } = require('../utils/common');
+const { takeRange } = require('../utils/timeRange');
 const { sendSoundSticker } = require('../utils/soundSticker');
 const { withUploadRetry } = require('../utils/mediaUpload');
 const { stickerSeconds } = require('../config/settings');
-const { extractAudio } = require('./stickers');
+const { extractAudio, clipRange } = require('./stickers');
 
 const WAIT_MS = 2 * 60 * 1000;
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
@@ -91,12 +92,13 @@ function savePending(key, part, reply) {
   pending.set(key, { ...part, timer });
 }
 
-async function buildSoundSticker(sock, message, reply, { sticker, audio }, seconds) {
+async function buildSoundSticker(sock, message, reply, { sticker, audio, range }, maxSeconds) {
   const input = filepathTemp('saud_in', '.audio');
   sendReaction(sock, message, '⏳');
   try {
     await downloadToFile(audio.content, audio.type, input, { maxBytes: MAX_AUDIO_BYTES, timeoutMs: DOWNLOAD_TIMEOUT });
-    const sound = await extractAudio(input, seconds);
+    const clip = await clipRange(input, range, maxSeconds);
+    const sound = await extractAudio(input, clip.maxSeconds, clip.start);
     if (!sound) {
       await sendReaction(sock, message, '❌');
       return reply('*❌ No se pudo leer el audio*\n\nPrueba con otra nota de voz o audio.');
@@ -104,8 +106,9 @@ async function buildSoundSticker(sock, message, reply, { sticker, audio }, secon
     await withUploadRetry(sock, () => sendSoundSticker(sock, message.key.remoteJid, { sticker, ...sound }, { quoted: message }));
     await sendReaction(sock, message, '✅');
   } catch (e) {
-    logger.error(`[#s-audio] ${e?.stack || e}`);
+    if (!e.userMsg) logger.error(`[#s-audio] ${e?.stack || e}`);
     await sendReaction(sock, message, '❌');
+    if (e.userMsg) return reply(e.userMsg);
     if (e.tooBig) return reply(`*⚠️ Audio demasiado grande*\n\nEl límite es de ${MAX_AUDIO_BYTES / 1048576} MB.`);
     await reply('*❌ Error al agregar el sonido*\n\nInténtalo de nuevo.');
   } finally {
@@ -113,10 +116,16 @@ async function buildSoundSticker(sock, message, reply, { sticker, audio }, secon
   }
 }
 
-const handler = async (message, sock, reply, _isGroup, _body, owner = false) => {
+const handler = async (message, sock, reply, _isGroup, body, owner = false) => {
   const target = quotedTarget(message);
   if (!target) {
-    return reply('*Sonido para sticker*\n\nResponde al sticker y luego al audio con `#s-audio`.');
+    return reply('*Sonido para sticker*\n\nResponde al sticker y luego al audio con `#s-audio`.\n\n_Para usar solo una parte del audio:_ `#s-audio 0:15-0:25`');
+  }
+  let range;
+  try {
+    ({ range } = takeRange(body, '#s-audio'));
+  } catch (e) {
+    return reply(e.userMsg);
   }
 
   const key = pendingKey(message);
@@ -137,13 +146,13 @@ const handler = async (message, sock, reply, _isGroup, _body, owner = false) => 
   }
 
   const saved = takePending(key);
-  const job = { sticker: part.sticker || saved.sticker, audio: part.audio || saved.audio };
+  const job = { sticker: part.sticker || saved.sticker, audio: part.audio || saved.audio, range: range || saved.range };
   if (job.sticker && job.audio) return buildSoundSticker(sock, message, reply, job, stickerSeconds(owner));
 
   savePending(key, job, reply);
   await sendReaction(sock, message, '☑️');
   await reply(job.sticker
-    ? `*Sticker elegido*\n\nResponde al audio con \`#s-audio\`.\n\n_Máximo ${stickerSeconds(owner)} s._`
+    ? `*Sticker elegido*\n\nResponde al audio con \`#s-audio\`.\n\n_Máximo ${stickerSeconds(owner)} s. Para usar solo una parte:_ \`#s-audio 0:15-0:25\``
     : '*Audio elegido*\n\nResponde al sticker con `#s-audio`.');
 };
 

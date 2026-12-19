@@ -111,11 +111,13 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | `#s+a` | Video sticker with sound, cropped square (1:1) |
 | `#s+a completo` | Same, but with the whole video (not cropped) |
 | `#s+a <link>` | Sticker with sound from a link |
+| `#s+a <link> 0:15-0:25` | Same, but only that part of the video. Also works with `#s <link>` |
 | `#toimg` | Sticker to image |
 | `#tomp4` | Animated sticker to video |
 | `#cmp3` | Video to MP3 |
 | `#recortar` | Crops a video to 1:1 |
 | `#s-audio` | Adds or changes a sticker's sound. Reply to the sticker, then to the audio |
+| `#s-audio 0:15-0:25` | Same, but only that part of the audio |
 | `#sr` | Reacts to a message with a sticker. Reply to the sticker, then to the message |
 | `#s-name "pack" "author"` | Changes a sticker's pack name and author |
 | `#s-name "pack"` | Changes a sticker's pack name and leaves it with no author |
@@ -229,6 +231,10 @@ Send `#s` or `#s+a` followed by a video link, for example
 black borders and crops it square. If you add `completo`, it doesn't crop
 it and the whole video is shown. With `#s+a` the sticker has the video's
 sound.
+
+To choose which part to use, add the time: `#s+a <link> 0:15-0:25` uses only
+that part, and `#s+a <link> 0:15` starts there and runs up to the maximum length.
+To write a time as text on the sticker, put it in quotes.
 
 It only accepts links from TikTok, Facebook, X (Twitter), YouTube,
 Instagram and Pinterest.
