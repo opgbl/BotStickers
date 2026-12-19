@@ -6,27 +6,10 @@ const { execFile } = require('child_process');
 const { resolveFfmpegPath } = require('./ffmpegBin');
 const { ytDlpPath } = require('./linkMedia');
 const { getSetting } = require('../config/settings');
+const { wrapText: wrap } = require('./wrapText');
 
 const useColor = !!process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code, text) => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
-
-function wrap(text, width) {
-  if (!width || width < 12) return [text];
-  const lines = [];
-  let line = '';
-  for (let word of text.split(' ')) {
-    while (word.length > width) {
-      if (line) { lines.push(line); line = ''; }
-      lines.push(word.slice(0, width));
-      word = word.slice(width);
-    }
-    if (!line) line = word;
-    else if (line.length + 1 + word.length <= width) line += ` ${word}`;
-    else { lines.push(line); line = word; }
-  }
-  lines.push(line);
-  return lines;
-}
 
 function toolStatus(file, args) {
   return new Promise((resolve) => {

@@ -8,6 +8,8 @@ const path = require('path');
 const crypto = require('crypto');
 const readline = require('readline');
 const { spawnSync } = require('child_process');
+const { wrapText } = require('./wrapText');
+const { fits: posterFits, askWithPoster } = require('./updatePoster');
 
 const REPO = 'opgbl/BotStickers';
 const BRANCH = 'main';
@@ -18,6 +20,9 @@ const QUIET_PATHS = ['--', '.', ':(exclude).github', ':(exclude)*.md'];
 const UPDATED = 2;
 const MAX_LOG = 10;
 
+const IS_TERMUX = !!process.env.TERMUX_VERSION || (process.env.PREFIX || '').includes('com.termux');
+const [CHECK, CROSS] = process.platform === 'win32' && !process.env.WT_SESSION ? ['√', '×'] : ['✓', '✗'];
+
 const tty = !!process.stdout.isTTY;
 const useColor = tty && !process.env.NO_COLOR;
 const paint = (code, text) => (useColor ? `\x1b[${code}m${text}\x1b[0m` : text);
@@ -27,11 +32,6 @@ const red = (text) => paint('31', text);
 const dim = (text) => paint('2', text);
 const short = (sha) => (sha ? sha.slice(0, 7) : '');
 
-function fit(text, width) {
-  if (!width || text.length <= width) return text;
-  return `${text.slice(0, Math.max(1, width - 3))}...`;
-}
-
 // "Buscando actualizaciones... actualizado" en una sola línea cuando hay terminal.
 function checking() {
   if (tty) process.stdout.write('Buscando actualizaciones...');
@@ -39,24 +39,39 @@ function checking() {
   return (result) => console.log(tty && result ? ` ${result}` : result);
 }
 
-function showOffer({ from, to, count, lines }) {
+function ago(date) {
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  const days = day(new Date()) - day(date);
+  if (!(days >= 0)) return '';
+  if (days < 2) return days ? 'ayer' : 'hoy';
+  if (days < 60) return `hace ${days} días`;
+  return `hace ${Math.floor(days / 30)} meses`;
+}
+
+function showOffer({ versions, date, count, lines }) {
   const columns = tty ? process.stdout.columns - 1 : 0;
-  const versions = from ? `${from} → ${to}` : to;
+  const bar = dim('│');
+  const row = (label, value) => console.log(`${bar} ${label.padEnd(16)}${value}`);
   const extra = count - lines.length;
   console.log('');
-  console.log(`${dim('╭─')} Actualización disponible · ${versions}`);
-  console.log(`${dim('│')}  ${count === 1 ? '1 cambio' : `${count} cambios`}`);
-  for (const line of lines) console.log(`${dim('│')}   • ${fit(line, columns && columns - 6)}`);
-  if (extra > 0) console.log(`${dim('│')}   ${dim(`y ${extra} más`)}`);
+  console.log(`${dim('╭─')} ${green('Actualización disponible')}`);
+  row('Versión', versions);
+  if (date) row('Publicada', date);
+  console.log(`${dim('├─')} Novedades`);
+  for (const line of lines) {
+    wrapText(line, columns && columns - 4).forEach((part, i) => console.log(`${bar} ${i ? ' ' : '•'} ${part}`));
+  }
+  if (!lines.length) console.log(`${bar} • ${count === 1 ? '1 cambio' : `${count} cambios`}`);
+  else if (extra > 0) console.log(`${bar} ${dim(`  y ${extra} más`)}`);
   console.log(dim(`╰${'─'.repeat(Math.max(10, Math.min(38, (columns || 39) - 1)))}`));
 }
 
-function step(label) {
-  const text = `${label} `.padEnd(30, '.');
-  if (tty) process.stdout.write(`${text} `);
+function step(label, done, failed) {
+  if (tty) process.stdout.write(`${label}...`);
+  const end = (text) => console.log(`${tty ? '\r\x1b[2K' : ''}${text}`);
   return {
-    ok: () => console.log(tty ? green('OK') : `${text} OK`),
-    fail: (why) => console.log(tty ? red(why) : `${text} ${why}`),
+    ok: () => end(`${green(CHECK)} ${done}`),
+    fail: () => end(`${red(CROSS)} ${failed}`),
   };
 }
 
@@ -83,26 +98,33 @@ function ask(question) {
   });
 }
 
-async function confirm() {
-  if (await ask('¿Actualizar ahora? Escribe si o no y presiona Enter: ')) return true;
-  console.log('No se actualizó. Te lo vuelvo a preguntar la próxima vez que inicies el bot.');
-  return false;
+async function accepted(offer) {
+  let answer = null;
+  if (IS_TERMUX && tty && posterFits(process.stdout.columns, process.stdout.rows)) {
+    answer = await askWithPoster(offer, paint).catch(() => null);
+  }
+  if (answer === null) {
+    showOffer(offer);
+    answer = await ask('¿Actualizar ahora? (si/no): ');
+  }
+  console.log(answer ? '' : 'No se actualizó. Te lo vuelvo a preguntar la próxima vez que inicies el bot.');
+  return answer;
 }
 
 function npmInstall() {
-  const s = step('Instalando dependencias');
+  const s = step('Instalando dependencias', 'Dependencias instaladas', 'No se pudieron instalar las dependencias');
   const r = spawnSync('npm', ['install', '--omit=dev', '--no-audit', '--no-fund'], {
     cwd: ROOT, encoding: 'utf8', shell: true, maxBuffer: 64 * 1024 * 1024,
   });
   if (r.status === 0) return s.ok();
-  s.fail('error');
+  s.fail();
   const tail = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-8).join('\n');
   if (tail) console.log(dim(tail));
-  console.log(yellow('No se pudieron instalar las dependencias. Revisa tu internet.'));
+  console.log(yellow('Revisa tu internet.'));
 }
 
 function finished(sha) {
-  console.log(`Bot actualizado a ${short(sha)}. Reiniciando...`);
+  console.log(`${green(CHECK)} Bot actualizado a ${short(sha)}. Reiniciando...`);
   return UPDATED;
 }
 
@@ -147,14 +169,19 @@ async function updateWithGit() {
 
   const from = gitOut(['rev-parse', 'HEAD']);
   const log = gitOut(['log', '--format=%s', '-n', String(MAX_LOG), `HEAD..${upstream}`, ...QUIET_PATHS]) || '';
-  showOffer({ from: short(from), to: short(to), count, lines: log.split('\n').filter(Boolean) });
-  if (!(await confirm())) return 0;
+  const offer = {
+    versions: `${short(from)} → ${short(to)}`,
+    date: ago(new Date(Number(gitOut(['log', '-1', '--format=%ct', to])) * 1000)),
+    count,
+    lines: log.split('\n').filter(Boolean),
+  };
+  if (!(await accepted(offer))) return 0;
 
-  const s = step('Descargando cambios');
+  const s = step('Descargando cambios', 'Cambios descargados', 'No se pudieron descargar los cambios');
   const pulled = git(['merge', '--ff-only', '-q', to]).status === 0
     || spawnSync(process.execPath, [path.join(__dirname, 'gitRepair.js')], { cwd: ROOT, stdio: 'ignore' }).status === 0;
   if (!pulled) {
-    s.fail('error');
+    s.fail();
     console.log(yellow('No se pudo actualizar. Si cambiaste archivos del bot, guarda una copia y bórralos, o vuelve a instalarlo.'));
     return 0;
   }
@@ -259,17 +286,19 @@ async function updateFromGitHub() {
   result('');
 
   const log = state.sha ? await changeLog(state.sha, sha) : [];
-  showOffer({
-    from: short(state.sha),
-    to: short(sha),
+  const offer = {
+    versions: state.sha ? `${short(state.sha)} → ${short(sha)}` : short(sha),
+    date: ago(new Date(commit.commit.committer.date)),
     count: log.length || changed.length + removed.length,
     lines: log,
-  });
+  };
+  if (!process.stdin.isTTY) {
+    showOffer(offer);
+    return 0;
+  }
+  if (!(await accepted(offer))) return 0;
 
-  if (!process.stdin.isTTY) return 0;
-  if (!(await confirm())) return 0;
-
-  const s = step('Descargando cambios');
+  const s = step('Descargando cambios', 'Cambios descargados', 'No se pudieron descargar los cambios');
   let downloads;
   try {
     downloads = await Promise.all(changed.map(async (f) => {
@@ -280,7 +309,7 @@ async function updateFromGitHub() {
       return { file: f.path, data };
     }));
   } catch (e) {
-    s.fail('error');
+    s.fail();
     console.log(yellow(`No se pudo actualizar el bot (${e.message}). Revisa tu internet.`));
     return 0;
   }
