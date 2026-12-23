@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Falta Node.js 20 o más nuevo. Descárgalo de https://nodejs.org
+  echo Falta Node.js 22.18 o más nuevo. Descárgalo de https://nodejs.org
   pause
   exit /b 1
 )
@@ -21,9 +21,9 @@ if errorlevel 1 echo Opcional: para hacer stickers desde links instala yt-dlp co
 where instaloader >nul 2>nul
 if errorlevel 1 if not defined INSTALOADER_PATH echo Opcional: para stickers desde links de Instagram instala instaloader con: pip install instaloader
 
-node -e "process.exit(+process.versions.node.split('.')[0]<20?1:0)"
+node -e "const [a,b]=process.versions.node.split('.').map(Number);process.exit(a*100+b<2218?1:0)"
 if errorlevel 1 (
-  echo Se necesita Node.js 20 o más nuevo. Descárgalo de https://nodejs.org
+  echo Se necesita Node.js 22.18 o más nuevo. Descárgalo de https://nodejs.org
   pause
   exit /b 1
 )

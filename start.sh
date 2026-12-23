@@ -69,7 +69,7 @@ if [ "$IS_TERMUX" = 1 ]; then
     pkg update -y && pkg upgrade -y && pkg install -y $NEED || { echo "No se pudo instalar:$NEED"; exit 1; }
   fi
 else
-  command -v node >/dev/null || { echo "Falta Node.js 22 o más nuevo."; exit 1; }
+  command -v node >/dev/null || { echo "Falta Node.js 22.18 o más nuevo."; exit 1; }
   command -v ffmpeg >/dev/null || { echo "Falta ffmpeg."; exit 1; }
 fi
 
@@ -96,9 +96,9 @@ check_update() {
 }
 check_update
 
-NODE_MAJOR=$(node -p 'process.versions.node.split(".")[0]')
-if [ "$NODE_MAJOR" -lt 22 ]; then
-  echo "Se necesita Node.js 22 o más nuevo."
+NODE_VERSION=$(node -p 'const [a, b] = process.versions.node.split(".").map(Number); a * 100 + b')
+if [ "$NODE_VERSION" -lt 2218 ]; then
+  echo "Se necesita Node.js 22.18 o más nuevo."
   [ "$IS_TERMUX" = 1 ] && echo "Usa: pkg upgrade -y nodejs-lts"
   exit 1
 fi

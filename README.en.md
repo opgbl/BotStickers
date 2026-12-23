@@ -319,6 +319,23 @@ To make it faster:
 
 </details>
 
+<details>
+<summary><b>Why do some stickers have low fps or poor quality? (tap to see)</b></summary>
+
+Because the whole video has to fit in 1 MB to stay within WhatsApp's limit. The
+longer it is or the more movement it has, the more it has to be compressed.
+
+The bot lowers the quality first and then the fps, from 12 down to 6. If it's
+still too big, it shortens the sticker. With `#s+a` it doesn't, so the audio
+isn't cut: it goes down to 4 fps or makes the picture smaller.
+
+If an animated sticker goes over 1 MB, it won't play on WhatsApp.
+
+To make it look better, use videos of 12 seconds or less.
+If it's from a link, you can pick just one part: `#s+a <link> 0:15-0:27`.
+
+</details>
+
 ## Android (Termux)
 
 ### Install the bot

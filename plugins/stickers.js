@@ -356,6 +356,18 @@ function oggOpusDuration(buf) {
   }
 }
 
+// WhatsApp empieza a sonar unos 100 ms después de mostrar la animación
+const SOUND_ADVANCE = 0.08;
+
+function soundFilter(lead, advance) {
+  const trim = (s) => `atrim=start=${s.toFixed(3)},asetpts=PTS-STARTPTS`;
+  return [
+    lead ? trim(lead) : '',
+    'aresample=48000:async=1:first_pts=0',
+    advance ? `${trim(advance)},apad=pad_dur=${advance}` : '',
+  ].filter(Boolean).join(',');
+}
+
 function audioLeadSeconds(input) {
   return new Promise((resolve) => {
     execFile(resolveFfprobePath(), [
@@ -396,13 +408,12 @@ async function clipRange(input, range, maxSeconds) {
   return { start: range.start, maxSeconds: Math.min(maxSeconds, range.end - range.start) };
 }
 
-async function extractAudio(input, duration, start = 0) {
+async function extractAudio(input, duration, start = 0, advance = 0) {
   const output = filepathTemp('stk_aud', '.ogg');
   try {
     const lead = Math.max(0, (await audioLeadSeconds(input)) - start);
-    const trim = lead ? `atrim=start=${lead.toFixed(3)},asetpts=PTS-STARTPTS,` : '';
     await runFfmpeg(input, [
-      '-vn', '-map', '0:a:0', '-af', `${trim}aresample=48000:async=1:first_pts=0`,
+      '-vn', '-map', '0:a:0', '-af', soundFilter(lead, advance),
       '-t', String(duration), '-c:a', 'libopus', '-b:a', '48k',
       '-ac', '1', '-ar', '48000', '-application', 'audio', '-map_metadata', '-1',
     ], output, 'ogg', null, start);
@@ -456,7 +467,7 @@ async function makeAndSendSticker({
   const jid = message.key.remoteJid;
   const total = isVideo ? (await videoLength(input)) || seconds : 0;
   const length = isVideo ? Math.min(total ? total - start : maxSeconds, maxSeconds) : 0;
-  const audioJob = withSound ? extractAudio(input, length, start) : null;
+  const audioJob = withSound ? extractAudio(input, length, start, SOUND_ADVANCE) : null;
   const convert = (lite) => convertToWebP(input, {
     isVideo, overlayText, canShorten: !withSound, preFilter, start, maxSeconds, first: startLevel(length), lite,
   });
@@ -475,7 +486,7 @@ async function makeAndSendSticker({
   if (withSound) await reply('*ⓘ Video sin audio*\n\nEl video no contiene audio. Se convertirá en un sticker normal.');
 
   await Promise.all([
-    withUploadRetry(sock, () => sock.sendMessage(jid, { sticker, secureMetaServiceLabel: true }, { quoted: message })),
+    withUploadRetry(sock, () => sock.sendMessage(jid, { sticker }, { quoted: message })),
     sendReaction(sock, message, '✅'),
   ]);
 }
@@ -620,4 +631,4 @@ const loggedHandler = async (message, ...rest) => {
   }
 };
 
-module.exports = { command: '#s', aliases: ['#sticker', '#stiker', '#s+a'], handler: loggedHandler, logsCommand: true, extractAudio, clipRange };
+module.exports = { command: '#s', aliases: ['#sticker', '#stiker', '#s+a'], handler: loggedHandler, logsCommand: true, extractAudio, clipRange, soundFilter };

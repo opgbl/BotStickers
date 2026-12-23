@@ -79,7 +79,6 @@ async function startBot(onCommand = noop, { linked = true, pairingNumber, reques
     './utils/logger': { info: msg => infos.push(msg), warn: noop, error: msg => errors.push(msg) },
     './utils/banner': { printBanner: async () => {} },
     './utils/pendingProgress': { installPendingProgress: noop, watchConfirmations: noop },
-    './utils/offlineBatch': { installOfflineBatch: noop, countConfirmations: noop },
     './utils/mediaUpload': { logUploadErrors: noop, uploadAgent: undefined },
     './utils/loadProfile': { createLoadProfile: () => ({ wrapLogger: noop, install: noop }) },
     './utils/keyWriteBehind': { useKeyWriteBehind: keys => keys, discardPendingKeys: noop, removeSkippedKeyFiles: noop, installExitFlush: noop },

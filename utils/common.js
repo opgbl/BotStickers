@@ -37,7 +37,7 @@ function unwrapMessage(m) {
 
 // Tipos de asociación que no son copia del mismo archivo (álbum, encuestas, estados…).
 // Cualquier otro (5, 10, 12, 19, 22 o uno nuevo) es una copia HD y cuenta como el mismo mensaje.
-const NOT_A_COPY_TYPES = new Set([0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18]);
+const NOT_A_COPY_TYPES = new Set([0, 1, 2, 3, 4, 6, 7, 8, 9, 11, 13, 14, 15, 16, 17, 18, 20]);
 
 function isDualUploadType(type) {
   return Number.isInteger(type) && !NOT_A_COPY_TYPES.has(type);

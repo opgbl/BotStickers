@@ -18,7 +18,6 @@ const { installGroupCache, cachedGroupMetadata, getCachedGroupMetadata } = requi
 const { startTempCleaner } = require('./utils/tempCleaner');
 const { printBanner } = require('./utils/banner');
 const { installPendingProgress, watchConfirmations } = require('./utils/pendingProgress');
-const { installOfflineBatch, countConfirmations } = require('./utils/offlineBatch');
 const { createLoadProfile } = require('./utils/loadProfile');
 const { logUploadErrors, uploadAgent } = require('./utils/mediaUpload');
 const { useKeyWriteBehind, discardPendingKeys, removeSkippedKeyFiles, installExitFlush } = require('./utils/keyWriteBehind');
@@ -358,7 +357,6 @@ async function connectToWhatsApp() {
     loadProfile.wrapLogger(baileysLogger);
     logUploadErrors(baileysLogger);
     watchConfirmations(baileysLogger);
-    countConfirmations(baileysLogger);
     let { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     if (!isLinked(state.creds) && !sessionReset) {
       sessionReset = true;
@@ -399,7 +397,6 @@ async function connectToWhatsApp() {
     trackSentMessages(currentSock);
     installGroupCache(currentSock);
     installPendingProgress(currentSock);
-    installOfflineBatch(currentSock);
     loadProfile.install(currentSock);
     session.sock = currentSock;
 

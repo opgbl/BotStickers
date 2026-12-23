@@ -238,3 +238,11 @@ test('el cartel de actualización queda alineado y reconoce toques y teclas', ()
     assert.equal(readAnswer('\r', poster.areas), null);
   }
 });
+
+test('el adelanto del sonido conserva la duración y no toca #s-audio', () => {
+  const { soundFilter } = require('../plugins/stickers');
+  const base = 'aresample=48000:async=1:first_pts=0';
+  assert.equal(soundFilter(0, 0), base);
+  assert.equal(soundFilter(0, 0.08), `${base},atrim=start=0.080,asetpts=PTS-STARTPTS,apad=pad_dur=0.08`);
+  assert.equal(soundFilter(0.5, 0.08), `atrim=start=0.500,asetpts=PTS-STARTPTS,${soundFilter(0, 0.08)}`);
+});
