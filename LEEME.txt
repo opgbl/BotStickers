@@ -4,6 +4,7 @@ Qué hace el bot:
   #menu                      muestra la lista de comandos
                              (también sirve #ayuda, #help o #comandos)
   #s+a                      convierte un video en sticker con sonido
+  #s+a +a "nombre"           igual, con el autor que elijas (también con #s)
   #s                         convierte una foto o video en sticker
                              (también sirve #sticker o #stiker)
   #s "hola"                  hace el sticker con el texto "hola" abajo

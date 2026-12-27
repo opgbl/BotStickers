@@ -110,6 +110,8 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | `#s <link> completo` | Same, but with the whole video centered (not cropped) |
 | `#s+a` | Video sticker with sound, cropped square (1:1) |
 | `#s+a completo` | Same, but with the whole video (not cropped) |
+| `#s+a +a "name"` | Sticker with sound and the author you choose. Also works with `#s` and links |
+| `#s+a +p "name" +a "name"` | Same, and also changes the pack name |
 | `#s+a <link>` | Sticker with sound from a link |
 | `#s+a <link> 0:15-0:25` | Same, but only that part of the video. Also works with `#s <link>` |
 | `#toimg` | Sticker to image |
@@ -325,7 +327,7 @@ To make it faster:
 Because the whole video has to fit in 1 MB to stay within WhatsApp's limit. The
 longer it is or the more movement it has, the more it has to be compressed.
 
-The bot lowers the quality first and then the fps, from 12 down to 6. If it's
+The bot lowers the quality first and then the fps, from 16 down to 6. If it's
 still too big, it shortens the sticker. With `#s+a` it doesn't, so the audio
 isn't cut: it goes down to 4 fps or makes the picture smaller.
 

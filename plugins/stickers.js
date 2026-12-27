@@ -57,9 +57,11 @@ const BASE_FILTER =
 const IMAGE_QUALITY = [80, 60, 40, 25];
 
 const VIDEO_LEVELS = [
-  { fps: 12, q: 85, ratio: 1 },
-  { fps: 12, q: 75, ratio: 0.77 },
-  { fps: 12, q: 50, ratio: 0.64 },
+  { fps: 16, q: 85, ratio: 1.333 },
+  { fps: 16, q: 75, ratio: 1.027 },
+  { fps: 16, q: 50, ratio: 0.853 },
+  { fps: 16, q: 40, ratio: 0.76 },
+  { fps: 16, q: 25, ratio: 0.627 },
   { fps: 12, q: 40, ratio: 0.57 },
   { fps: 12, q: 25, ratio: 0.47 },
   { fps: 12, q: 15, ratio: 0.41 },
@@ -92,7 +94,7 @@ const SOUND_LEVELS = [
   { fps: 5, detail: 320, size: 320, ratio: 0.385 },
   { fps: 4, detail: 256, size: 256, ratio: 0.23 },
 ];
-const LITE_LEVEL = 5;
+const LITE_LEVEL = 7;
 const LITE_OPTS = ['-threads', '1'];
 
 const FONT_FILE = [
@@ -189,6 +191,17 @@ function parseOverlayText(body) {
   return match?.[1]?.trim() || null;
 }
 
+// +p "paquete" y +a "autor" valen solo para ese sticker.
+function takePackNames(text) {
+  const names = {};
+  const body = text.replace(/(^|\s)\+(p|a)\s+["“”]([^"“”]+)["“”](?=\s|$)/giu, (match, space, key, value) => {
+    if (!value.trim()) return match;
+    names[key.toLowerCase()] = value.trim();
+    return space;
+  });
+  return { body: body.trim(), names };
+}
+
 function parseMediaBody(body) {
   const quoted = /["“”][^"“”]+["“”]/g;
   const full = /^#\S+\s+completo$/i.test(body.replace(quoted, ' ').trim());
@@ -228,7 +241,8 @@ async function downloadMedia(content, type, file) {
   }
 }
 
-const MIDDLE_FPS = Math.max(...VIDEO_LEVELS.slice(1).map((l) => l.fps));
+// Con 24 fps de base, bajar a 12, 8 o 6 no produce tirones.
+const MIDDLE_FPS = 24;
 
 function firstVideoPass(input, filter, output, middle, level, seconds, extra = [], start = 0) {
   const fps = Math.max(VIDEO_LEVELS[level].fps, MIDDLE_FPS);
@@ -429,12 +443,12 @@ async function extractAudio(input, duration, start = 0, advance = 0) {
   }
 }
 
-async function addExifMetadata(webpBuffer, creatorName) {
+async function addExifMetadata(webpBuffer, creatorName, names = {}) {
   try {
     const json = Buffer.from(JSON.stringify({
       'sticker-pack-id': crypto.randomBytes(32).toString('hex'),
-      'sticker-pack-name': getSetting('packName') || PACK_NAME,
-      'sticker-pack-publisher': getSetting('packAuthor') ?? (creatorName ? ` ${creatorName}` : DEFAULT_PUBLISHER),
+      'sticker-pack-name': names.p || getSetting('packName') || PACK_NAME,
+      'sticker-pack-publisher': names.a || (getSetting('packAuthor') ?? (creatorName ? ` ${creatorName}` : DEFAULT_PUBLISHER)),
       emojis: ['🎭'],
     }), 'utf8');
     const exif = Buffer.concat([EXIF_HEADER, json]);
@@ -462,7 +476,7 @@ function getErrorMessage(error) {
 }
 
 async function makeAndSendSticker({
-  sock, message, reply, input, isVideo, overlayText, withSound, creatorName, seconds, preFilter, start = 0, maxSeconds,
+  sock, message, reply, input, isVideo, overlayText, withSound, creatorName, names, seconds, preFilter, start = 0, maxSeconds,
 }) {
   const jid = message.key.remoteJid;
   const total = isVideo ? (await videoLength(input)) || seconds : 0;
@@ -477,7 +491,7 @@ async function makeAndSendSticker({
     return convert(true);
   }).finally(() => audioJob);
   const sound = await audioJob;
-  const sticker = await addExifMetadata(webpBuffer, creatorName);
+  const sticker = await addExifMetadata(webpBuffer, creatorName, names);
 
   if (sound) {
     await withUploadRetry(sock, () => sendSoundSticker(sock, jid, { sticker, ...sound }, { quoted: message }));
@@ -491,8 +505,8 @@ async function makeAndSendSticker({
   ]);
 }
 
-/** #s <link> [completo] [0:15-0:25] ["texto"]: baja el video del link y lo vuelve sticker centrado. */
-async function stickerFromLink({ message, sock, reply, fail, link, body, withSound, creatorName, maxSeconds }) {
+// #s <link> [completo] [0:15-0:25] ["texto"] [+p "paquete"] [+a "autor"]
+async function stickerFromLink({ message, sock, reply, fail, link, body, withSound, creatorName, names, maxSeconds }) {
   const sender = message.key.participant || message.key.remoteJid;
   const missing = await missingToolMsg(link);
   if (missing) {
@@ -520,7 +534,7 @@ async function stickerFromLink({ message, sock, reply, fail, link, body, withSou
       const preFilter = await buildLinkFilter(input, full, clip.start);
       await makeAndSendSticker({
         sock, message, reply, input, isVideo: downloaded.isVideo,
-        overlayText: parseOverlayText(cleanBody), withSound, creatorName, preFilter, ...clip,
+        overlayText: parseOverlayText(cleanBody), withSound, creatorName, names, preFilter, ...clip,
       });
     });
   } catch (error) {
@@ -560,7 +574,7 @@ const sizeText = (bytes) => `*⚠️ Límite de tamaño excedido*\n\n› Tamaño
 
 const handler = async (message, sock, reply, _isGroup, _body, owner = false) => {
   const jid = message.key.remoteJid;
-  const body = getMessageContent(message);
+  const { body, names } = takePackNames(getMessageContent(message));
   const withSound = body.split(/\s+/, 1)[0].toLowerCase() === '#s+a';
   const senderId = (message.key.participant || jid).replace(/:\d+@/, '@');
   const creatorName = message.pushName || senderId.split('@')[0];
@@ -580,7 +594,7 @@ const handler = async (message, sock, reply, _isGroup, _body, owner = false) => 
     toldMissing.add(key);
     return fail('*ⓘ Links desactivados*\n\nEl dueño desactivó los stickers desde links.');
   }
-  if (link) return stickerFromLink({ message, sock, reply, fail, link, body, withSound, creatorName, maxSeconds });
+  if (link) return stickerFromLink({ message, sock, reply, fail, link, body, withSound, creatorName, names, maxSeconds });
   if (!media) {
     return fail(withSound
       ? '*Sticker con audio*\n\nResponde a un video con `#s+a` o envía `#s+a <link>`.'
@@ -611,7 +625,7 @@ const handler = async (message, sock, reply, _isGroup, _body, owner = false) => 
 
     await withQueueNotice(queueReply(reply), () => makeAndSendSticker({
       sock, message, reply, input, isVideo: media.isVideo, overlayText,
-      withSound, creatorName, seconds: media.content.seconds, maxSeconds, preFilter: full ? null : SQUARE_CROP,
+      withSound, creatorName, names, seconds: media.content.seconds, maxSeconds, preFilter: full ? null : SQUARE_CROP,
     }));
   } catch (error) {
     if (error instanceof FfmpegBusyError) return sendReaction(sock, message, '🕐');
@@ -631,4 +645,4 @@ const loggedHandler = async (message, ...rest) => {
   }
 };
 
-module.exports = { command: '#s', aliases: ['#sticker', '#stiker', '#s+a'], handler: loggedHandler, logsCommand: true, extractAudio, clipRange, soundFilter };
+module.exports = { command: '#s', aliases: ['#sticker', '#stiker', '#s+a'], handler: loggedHandler, logsCommand: true, extractAudio, clipRange, soundFilter, takePackNames };

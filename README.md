@@ -110,6 +110,8 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | `#s <link> completo` | Igual, pero con el video completo centrado (sin recortar) |
 | `#s+a` | Sticker de video con sonido, recortado cuadrado (1:1) |
 | `#s+a completo` | Igual, pero con el video entero (sin recortar) |
+| `#s+a +a "nombre"` | Sticker con sonido y el autor que elijas. También con `#s` y con links |
+| `#s+a +p "nombre" +a "nombre"` | Igual, y también cambia el nombre del paquete |
 | `#s+a <link>` | Sticker con sonido desde un link |
 | `#s+a <link> 0:15-0:25` | Igual, pero solo con ese tramo del video. También con `#s <link>` |
 | `#toimg` | Sticker a imagen |
@@ -320,7 +322,7 @@ Porque todo el video tiene que caber en 1 MB, para respetar el límite de
 WhatsApp. Mientras más largo sea o más movimiento tenga, más hay que
 comprimirlo.
 
-El bot baja primero la calidad y después los fps, de 12 hasta 6. Si aún pesa
+El bot baja primero la calidad y después los fps, de 16 hasta 6. Si aún pesa
 mucho, acorta el sticker. Con `#s+a` no lo acorta, para no cortar el audio: baja
 hasta 4 fps o hace la imagen más pequeña.
 
