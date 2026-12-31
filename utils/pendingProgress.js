@@ -1,6 +1,7 @@
 'use strict';
 
 const logger = require('./logger');
+const { t } = require('./lang');
 
 const MAX_BAR = 20;
 const MIN_BAR = 5;
@@ -36,7 +37,7 @@ function previewTotal(node) {
 }
 
 function stallError() {
-  const error = new Error('La carga de mensajes pendientes se detuvo');
+  const error = new Error(t('La carga de mensajes pendientes se detuvo', 'Loading pending messages stopped'));
   error.output = { statusCode: 515 };
   return error;
 }
@@ -58,18 +59,18 @@ function installPendingProgress(sock) {
 
   const kindOf = (node) => {
     const from = String(node?.attrs?.from || '');
-    if (node?.tag === 'receipt') return 'confirmaciones';
-    if (node?.tag === 'notification') return 'avisos';
-    if (node?.tag === 'call') return 'llamadas';
-    if (from.endsWith('@g.us')) return 'grupos';
-    if (from.endsWith('@broadcast')) return 'estados';
-    if (from.endsWith('@newsletter')) return 'canales';
-    if (node?.tag === 'message') return 'privados';
-    return 'otros';
+    if (node?.tag === 'receipt') return t('confirmaciones', 'receipts');
+    if (node?.tag === 'notification') return t('avisos', 'notices');
+    if (node?.tag === 'call') return t('llamadas', 'calls');
+    if (from.endsWith('@g.us')) return t('grupos', 'groups');
+    if (from.endsWith('@broadcast')) return t('estados', 'statuses');
+    if (from.endsWith('@newsletter')) return t('canales', 'channels');
+    if (node?.tag === 'message') return t('privados', 'private');
+    return t('otros', 'other');
   };
 
   const seconds = () => Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-  const shown = () => (total ? `${done} de ${total}` : `${done}`);
+  const shown = () => (total ? t(`${done} de ${total}`, `${done} of ${total}`) : `${done}`);
 
   const report = () => {
     const parts = Object.entries(kinds)
@@ -79,19 +80,19 @@ function installPendingProgress(sock) {
     const cpu = process.cpuUsage(cpuAtStart || undefined);
     const cpuSeconds = Math.round((cpu.user + cpu.system) / 1e5) / 10;
     const perSecond = Math.round(done / ((Date.now() - startedAt) / 1000));
-    logger.info(`Carga terminada: ${done} en ${seconds()} s (${perSecond} por segundo), CPU ${cpuSeconds} s${parts ? ` (${parts})` : ''}.`);
+    logger.info(t(`Carga terminada: ${done} en ${seconds()} s (${perSecond} por segundo), CPU ${cpuSeconds} s${parts ? ` (${parts})` : ''}.`, `Loading finished: ${done} in ${seconds()} s (${perSecond} per second), CPU ${cpuSeconds} s${parts ? ` (${parts})` : ''}.`));
   };
 
   const render = () => {
     const cols = (process.stdout.columns || 80) - 1;
     if (total > 0) {
       const counter = ` ${Math.min(done, total)}/${total}`;
-      const label = 'Cargando mensajes ';
+      const label = t('Cargando mensajes ', 'Loading messages ');
       const barWidth = Math.max(MIN_BAR, Math.min(MAX_BAR, cols - label.length - counter.length - 2));
       const filled = Math.round((Math.min(done, total) / total) * barWidth);
       return `${label}[${'#'.repeat(filled)}${'-'.repeat(barWidth - filled)}]${counter}`.slice(0, cols);
     }
-    return `Cargando mensajes... ${done}`.slice(0, cols);
+    return `${t('Cargando mensajes', 'Loading messages')}... ${done}`.slice(0, cols);
   };
 
   const patch = () => {
@@ -139,11 +140,11 @@ function installPendingProgress(sock) {
     const waited = Math.round((Date.now() - lastProgress) / 1000);
     stop();
     if (stallReconnects >= MAX_STALL_RECONNECTS) {
-      logger.warn(`WhatsApp dejó de mandar mensajes pendientes hace ${waited} s (${shown()}). Ya se reconectó ${MAX_STALL_RECONNECTS} veces; se sigue esperando.`);
+      logger.warn(t(`WhatsApp dejó de mandar mensajes pendientes hace ${waited} s (${shown()}). Ya se reconectó ${MAX_STALL_RECONNECTS} veces; se sigue esperando.`, `WhatsApp stopped sending pending messages ${waited} s ago (${shown()}). Already reconnected ${MAX_STALL_RECONNECTS} times, still waiting.`));
       return;
     }
     stallReconnects++;
-    logger.warn(`WhatsApp dejó de mandar mensajes pendientes hace ${waited} s (${shown()}). Reconectando para seguir cargando.`);
+    logger.warn(t(`WhatsApp dejó de mandar mensajes pendientes hace ${waited} s (${shown()}). Reconectando para seguir cargando.`, `WhatsApp stopped sending pending messages ${waited} s ago (${shown()}). Reconnecting to keep loading.`));
     Promise.resolve(sock.end(stallError())).catch(() => {});
   };
 
@@ -174,7 +175,7 @@ function installPendingProgress(sock) {
       if (stop()) report();
     }
     if (connection === 'close' && stop()) {
-      logger.warn(`Carga de mensajes interrumpida en ${shown()}. Al reconectar, WhatsApp manda lo que falta.`);
+      logger.warn(t(`Carga de mensajes interrumpida en ${shown()}. Al reconectar, WhatsApp manda lo que falta.`, `Loading messages was interrupted at ${shown()}. WhatsApp sends the rest after reconnecting.`));
     }
   });
 }

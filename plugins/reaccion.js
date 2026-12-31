@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const logger = require('../utils/logger');
+const { t } = require('../utils/lang');
 const { loadBaileys, downloadContentFromMessage } = require('../utils/baileys');
 const { sendReaction, unwrapMessage } = require('../utils/common');
 const { withUploadRetry } = require('../utils/mediaUpload');
@@ -78,11 +79,11 @@ function savePending(key, sticker, audio, sock, message) {
   pending.set(key, { sticker, audio, timer });
 }
 
-const USAGE = '*Reaccionar con sticker*\n\nResponde al sticker y luego al mensaje con `#sr`.';
+const usage = () => t('*Reaccionar con sticker*\n\nResponde al sticker y luego al mensaje con `#sr`.', '*React with a sticker*\n\nReply to the sticker and then to the message with `#sr`.');
 
 const handler = async (message, sock, reply) => {
   const part = quotedTarget(message, sock);
-  if (!part) return reply(USAGE);
+  if (!part) return reply(usage());
   const key = pendingKey(message);
 
   if (part.sticker) {
@@ -90,17 +91,17 @@ const handler = async (message, sock, reply) => {
     try {
       sticker = await downloadSticker(part.sticker);
     } catch (e) {
-      logger.error(`[#sr] No se pudo bajar el sticker: ${e.message}`);
-      return reply('*❌ Error de descarga*\n\nNo se pudo descargar el sticker.');
+      logger.error(t(`[#sr] No se pudo bajar el sticker: ${e.message}`, `[#sr] Couldn't download the sticker: ${e.message}`));
+      return reply(t('*❌ Error de descarga*\n\nNo se pudo descargar el sticker.', '*❌ Download error*\n\nThe sticker could not be downloaded.'));
     }
-    if (!isWebp(sticker)) return reply('*⚠️ Sticker no compatible*\n\nEste tipo de sticker no se puede usar como reacción.');
+    if (!isWebp(sticker)) return reply(t('*⚠️ Sticker no compatible*\n\nEste tipo de sticker no se puede usar como reacción.', '*⚠️ Unsupported sticker*\n\nThis type of sticker cannot be used as a reaction.'));
     takePending(key);
     savePending(key, sticker, part.audio, sock, message);
     return sendReaction(sock, message, '☑️');
   }
 
   const job = takePending(key);
-  if (!job) return reply(USAGE);
+  if (!job) return reply(usage());
 
   try {
     await withUploadRetry(sock, () => sendStickerReaction(sock, message.key.remoteJid, part.target, job.sticker, job.audio));
@@ -108,7 +109,7 @@ const handler = async (message, sock, reply) => {
   } catch (e) {
     logger.error(`[#sr] ${e?.stack || e}`);
     await sendReaction(sock, message, '❌');
-    await reply('*❌ Error al reaccionar*\n\nInténtalo de nuevo.');
+    await reply(t('*❌ Error al reaccionar*\n\nInténtalo de nuevo.', '*❌ Reaction error*\n\nPlease try again.'));
   }
 };
 

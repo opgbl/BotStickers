@@ -8,6 +8,8 @@ Qué hace el bot:
   #s                         convierte una foto o video en sticker
                              (también sirve #sticker o #stiker)
   #s "hola"                  hace el sticker con el texto "hola" abajo
+  #s c                       hace el sticker sin recortar (también #s+a c
+                             o la palabra completo)
   #toimg                     convierte un sticker en imagen
   #tomp4                     convierte un sticker animado en video
   #cmp3                      convierte un video en MP3
@@ -23,6 +25,11 @@ Qué hace el bot:
                              o no en grupos
   #privado on / #privado off (solo el dueño) deja que el bot funcione
                              o no en chats privados
+  #dueño on / #dueño off     (solo el dueño) usar el bot en todos los
+                             chats, o solo en los permitidos y en tu
+                             chat privado
+  #idioma es / #idioma en    (solo el dueño) cambia el idioma del bot a
+                             español o inglés
   #listagrupos               (solo el dueño) muestra los grupos del bot
   #permitir <número>         (solo el dueño) el bot solo funciona en los
                              grupos que permitas
@@ -51,6 +58,7 @@ CÓMO INSTALARLO
      pkg update -y && pkg install -y unzip && termux-setup-storage && cd ~ && unzip /sdcard/Download/botstickers.zip -d botstickers && cd botstickers && bash start.sh
 
    termux-setup-storage pide permiso para ver tus archivos: acepta.
+   Primero elige el idioma: 1 español o 2 inglés.
    La primera vez, start.sh descarga todo lo que el bot necesita.
    Tarda unos minutos.
 

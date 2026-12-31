@@ -1,6 +1,7 @@
 const { stickerSeconds } = require('../config/settings');
+const { t } = require('../utils/lang');
 
-const USER_MENU = [
+const MENU_ES = [
   '╭─「 *BOTSTICKERS* 」',
   '╰─ _Menú de comandos_',
   '',
@@ -21,6 +22,7 @@ const USER_MENU = [
   '   Solo ese tramo del video. También con `#s+a`.',
   '› *#s completo*',
   '   Sticker sin recortar. También con `#s+a` y enlaces.',
+  '   Forma corta: `#s c` o `#s+a c`.',
   '',
   '_Plataformas compatibles:_ TikTok, Facebook, X, YouTube, Instagram y Pinterest.',
   '',
@@ -47,9 +49,56 @@ const USER_MENU = [
   'Envía el comando junto a una foto o video, o responde al archivo con el comando correspondiente.',
 ];
 
+const MENU_EN = [
+  '╭─「 *BOTSTICKERS* 」',
+  '╰─ _Command menu_',
+  '',
+  '*CREATE STICKERS*',
+  '',
+  '› *#s*',
+  '   Image or video to a 1:1 sticker.',
+  '› *#s "hello"*',
+  '   Sticker with text at the bottom.',
+  '› *#s+a*',
+  '   Video sticker with sound.',
+  '› *#s+a +a "name"*',
+  '   Sticker with sound and your author. Also with `#s` and links.',
+  '   Add `+p "name"` to change the pack.',
+  '› *#s <link>*',
+  '   Sticker from a link.',
+  '› *#s <link> 0:15-0:25*',
+  '   Only that part of the video. Also with `#s+a`.',
+  '› *#s c*',
+  '   Sticker without cropping. Also with `#s+a` and links.',
+  '',
+  '_Supported platforms:_ TikTok, Facebook, X, YouTube, Instagram and Pinterest.',
+  '',
+  '*EDIT AND CONVERT*',
+  '',
+  '› *#toimg*',
+  '   Sticker to image.',
+  '› *#tomp4*',
+  '   Animated sticker to video.',
+  '› *#cmp3*',
+  '   Video to MP3.',
+  '› *#recortar*',
+  '   Video in 1:1 format.',
+  '   Modes: `barras` (black bars) and `blur`.',
+  '› *#s-audio*',
+  '   Add or change the sound of a sticker.',
+  '   Only one part: `#s-audio 0:15-0:25`.',
+  '› *#sr*',
+  '   React to a message with a sticker.',
+  '› *#s-name "pack" "author"*',
+  '   Change the name and author.',
+  '',
+  '*ⓘ How do I use it?*',
+  'Send the command with a photo or video, or reply to the file with the command.',
+];
+
 const handler = async (message, sock, reply, isGroup, body, owner = false) => {
-  const lines = [...USER_MENU, '', `_Duración máxima del sticker de video: ${stickerSeconds(owner)} s._`];
-  if (owner) lines.push('', '_Menú para el dueño:_ `#menu-owner`');
+  const lines = [...t(MENU_ES, MENU_EN), '', t(`_Duración máxima del sticker de video: ${stickerSeconds(owner)} s._`, `_Maximum video sticker length: ${stickerSeconds(owner)} s._`)];
+  if (owner) lines.push('', t('_Menú para el dueño:_ `#menu-owner`', '_Owner menu:_ `#menu-owner`'));
   await reply(`\n${lines.join('\n')}`);
 };
 

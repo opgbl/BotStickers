@@ -1,5 +1,7 @@
 'use strict';
 
+process.env.BOT_LANG = 'es';
+
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
@@ -22,7 +24,7 @@ function message(id, chat = firstChat, time = Date.now()) {
   };
 }
 
-async function startBot(onCommand = noop, { linked = true, pairingNumber, requestPairingCode } = {}) {
+async function startBot(onCommand = noop, { linked = true, pairingNumber, requestPairingCode, settings, owner } = {}) {
   const { makeEventBuffer, proto } = await import('@whiskeysockets/baileys');
   const startTime = Date.now();
   let now = startTime;
@@ -47,6 +49,7 @@ async function startBot(onCommand = noop, { linked = true, pairingNumber, reques
     proto,
     default() {
       socket = {
+        user: { id: '999:4@s.whatsapp.net', lid: '888:4@lid' },
         ev: makeEventBuffer({ debug: noop, trace: noop, warn: noop }), ws: new EventEmitter(),
         sendMessage(jid, content) { sent.push({ socket: this, jid, content }); },
         relayMessage(jid, content) { sent.push({ socket: this, jid, content }); },
@@ -69,12 +72,16 @@ async function startBot(onCommand = noop, { linked = true, pairingNumber, reques
     path,
     pino: () => ({}),
     'qrcode-terminal': {},
-    './config/settings': { isChatAllowed: () => true, getSetting: () => false },
-    './config/owner': { OWNERS: [], isOwnerMessage: () => false },
+    './config/settings': settings || { isChatAllowed: () => true, getSetting: () => false },
+    './config/owner': {
+      OWNERS: [],
+      isOwnerMessage: (key, sender) => !!owner && [sender, key?.remoteJidAlt, key?.participantAlt].includes(owner),
+    },
     './utils/baileys': { loadBaileys: async () => baileys },
     './utils/common': require('../utils/common'),
-    './utils/ffmpegQueue': { installFluentFfmpegQueue: noop },
+    './utils/ffmpegQueue': { installFluentFfmpegQueue: noop, runWithPriority: run => run() },
     './utils/groupCache': require('../utils/groupCache'),
+    './utils/lang': require('../utils/lang'),
     './utils/linkMedia': { findLink: () => false },
     './utils/logger': { info: msg => infos.push(msg), warn: noop, error: msg => errors.push(msg) },
     './utils/banner': { printBanner: async () => {} },
@@ -124,6 +131,7 @@ async function startBot(onCommand = noop, { linked = true, pairingNumber, reques
   if (linked) checkConnection();
   return {
     handled,
+    errors,
     output,
     infos,
     timers,
@@ -132,6 +140,7 @@ async function startBot(onCommand = noop, { linked = true, pairingNumber, reques
     disconnect,
     reopenAfter,
     startTime,
+    advance(ms) { now += ms; },
     get socket() { return socket; },
     async deliver(type, ...messages) {
       socket.ev.emit('messages.upsert', { messages, type });
@@ -350,6 +359,42 @@ test('cuando el código vence avisa y el siguiente sale sin esperar más cada ve
     assert.notEqual(previous, bot.socket);
   }
   assert.equal(bot.pairingRequests.length, 4);
+});
+
+test('con #dueño off el dueño solo usa el bot en los chats permitidos y en su chat', async () => {
+  const ownerJid = '500@s.whatsapp.net';
+  const values = { ownerEverywhere: false };
+  const settings = {
+    isChatAllowed: (isGroup, id) => isGroup && id === 'si@g.us',
+    getSetting: name => values[name],
+  };
+  const bot = await startBot(noop, { settings, owner: ownerJid });
+  const own = (id, remoteJid, extra) => ({ ...message(id, remoteJid), key: { id, remoteJid, ...extra } });
+  const inGroup = (id, chat) => own(id, chat, { fromMe: false, participant: ownerJid });
+  await bot.deliver('notify',
+    inGroup('grupo permitido', 'si@g.us'), inGroup('otro grupo', 'no@g.us'),
+    own('mío en otro grupo', 'no@g.us', { fromMe: true }), own('mío con otra persona', otherChat, { fromMe: true }),
+    own('mi chat', '999@s.whatsapp.net', { fromMe: true }), own('mi chat lid', '888@lid', { fromMe: true }),
+    own('dueño al bot', ownerJid, { fromMe: false }),
+    own('dueño al bot lid', '777@lid', { fromMe: false, remoteJidAlt: ownerJid }),
+    own('otra persona', otherChat, { fromMe: false }));
+  assert.deepEqual(bot.handled.map(key => key.id), ['grupo permitido', 'mi chat', 'mi chat lid', 'dueño al bot', 'dueño al bot lid']);
+  values.ownerEverywhere = true;
+  await bot.deliver('notify', inGroup('con acceso total', 'no@g.us'), own('otra persona 2', otherChat, { fromMe: false }));
+  assert.equal(bot.handled.at(-1).id, 'con acceso total');
+});
+
+test('una conexión que se cierra enseguida espera cada vez más y una estable reinicia la espera', async () => {
+  const bot = await startBot();
+  for (const ms of [5000, 10000, 20000]) {
+    bot.disconnect(403);
+    assert.equal(bot.timers.at(-1).ms, ms);
+    assert.match(bot.errors.shift(), /403/);
+    await bot.reopenAfter(ms);
+  }
+  bot.advance(60_000);
+  bot.disconnect(408);
+  assert.equal(bot.timers.at(-1).ms, 5000);
 });
 
 test('sin código ni QR en pantalla, los fallos de conexión siguen esperando cada vez más', async () => {

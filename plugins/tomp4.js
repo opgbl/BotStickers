@@ -3,8 +3,9 @@ const webpmux = require('node-webpmux');
 const { downloadMediaMessage, downloadContentFromMessage } = require('../utils/baileys');
 const { sendReaction, filepathTemp, unwrapMessage } = require('../utils/common');
 const { execFfmpeg, FfmpegBusyError } = require('../utils/ffmpegQueue');
-const ffmpegPath = require('../utils/ffmpegBin').resolveFfmpegPath();
+const { resolveFfmpegPath, SAFE_INPUT } = require('../utils/ffmpegBin');
 const logger = require('../utils/logger');
+const { t } = require('../utils/lang');
 const { findSoundStickerAudio } = require('../utils/soundSticker');
 
 const MIN_STEP = 20;
@@ -48,7 +49,7 @@ async function downloadAudio(audioMsg) {
     const buf = Buffer.concat(chunks);
     return buf.length ? buf : null;
   } catch (err) {
-    logger.warn('[#tomp4] No se pudo bajar el audio del sticker: ' + err.message);
+    logger.warn(t('[#tomp4] No se pudo bajar el audio del sticker: ', '[#tomp4] Couldn\'t download the sticker audio: ') + err.message);
     return null;
   }
 }
@@ -179,7 +180,7 @@ function convertToMp4(img, outputPath, audioPath, minMs) {
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${img.width}x${img.height}`, '-framerate', `1000/${step}`, '-i', 'pipe:0',
   ];
-  if (audioPath) args.push('-i', audioPath);
+  if (audioPath) args.push(...SAFE_INPUT, '-i', audioPath);
   args.push('-map', '0:v:0');
   if (audioPath) args.push('-map', '1:a:0', '-c:a', 'aac', '-b:a', '128k', '-shortest');
   args.push(
@@ -197,7 +198,7 @@ function convertToMp4(img, outputPath, audioPath, minMs) {
         .catch((e) => { feedError = e; child.kill(); })
         .finally(() => writer.end());
     };
-    execFfmpeg(ffmpegPath, args, { timeout: 120000, onSpawn }, async (err, _out, stderr) => {
+    execFfmpeg(resolveFfmpegPath(), args, { timeout: 120000, onSpawn }, async (err, _out, stderr) => {
       await feeding;
       if (err instanceof FfmpegBusyError) return reject(err);
       if (feedError) return reject(feedError);
@@ -214,7 +215,7 @@ module.exports = {
     const chat = message.key.remoteJid;
 
     const target = getStickerTarget(message);
-    if (!target) return reply('*Sticker a video*\n\nResponde a un sticker animado con `#tomp4`.');
+    if (!target) return reply(t('*Sticker a video*\n\nResponde a un sticker animado con `#tomp4`.', '*Sticker to video*\n\nReply to an animated sticker with `#tomp4`.'));
 
     sendReaction(sock, message, '⏳');
 
@@ -225,7 +226,7 @@ module.exports = {
       const buffer = await downloadMediaMessage(target, 'buffer', {});
       if (!isWebp(buffer)) {
         await sendReaction(sock, message, '❌');
-        return reply('*⚠️ Sticker no compatible*\n\nEste tipo de sticker no se puede convertir en video.');
+        return reply(t('*⚠️ Sticker no compatible*\n\nEste tipo de sticker no se puede convertir en video.', '*⚠️ Unsupported sticker*\n\nThis type of sticker cannot be converted to a video.'));
       }
       const img = await loadSticker(buffer);
 
@@ -245,9 +246,9 @@ module.exports = {
       await sendReaction(sock, message, '✅');
     } catch (err) {
       if (err instanceof FfmpegBusyError) return sendReaction(sock, message, '🕐');
-      logger.error('Error en #tomp4: ' + err.message);
+      logger.error(t('Error en #tomp4: ', 'Error in #tomp4: ') + err.message);
       await sendReaction(sock, message, '❌');
-      reply('*❌ Conversión fallida*\n\nNo se pudo convertir el sticker. Comprueba que sea animado.');
+      reply(t('*❌ Conversión fallida*\n\nNo se pudo convertir el sticker. Comprueba que sea animado.', '*❌ Conversion failed*\n\nThe sticker could not be converted. Check that it is animated.'));
     } finally {
       for (const p of [outputPath, audioPath]) {
         try { fs.unlinkSync(p); } catch {}

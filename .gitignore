@@ -12,3 +12,4 @@ bin/
 config/settings.json
 config/soundStickers.json
 config/update.json
+config/lang

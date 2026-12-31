@@ -5,6 +5,7 @@
 
 const { performance } = require('perf_hooks');
 const logger = require('./logger');
+const { t } = require('./lang');
 
 const SAMPLE_MS = 200;
 // Confirmaciones que Baileys envía por cada pendiente procesado.
@@ -45,11 +46,18 @@ function createLoadProfile() {
       timer = null;
       const total = Date.now() - startedAt;
       logger.info(
-        `Perfil de carga: ${seconds(total)} s en total. ` +
-        `Esperando a WhatsApp ${seconds(waiting)} s. ` +
-        `Procesando ${seconds(busyCpu + busyOther)} s (CPU ${seconds(busyCpu)} s, otras esperas ${seconds(busyOther)} s). ` +
-        `Máximo atrasados ${maxBacklog}. ` +
-        `Último pendiente recibido a los ${seconds(lastArrival - startedAt)} s.`
+        t(
+          `Perfil de carga: ${seconds(total)} s en total. ` +
+          `Esperando a WhatsApp ${seconds(waiting)} s. ` +
+          `Procesando ${seconds(busyCpu + busyOther)} s (CPU ${seconds(busyCpu)} s, otras esperas ${seconds(busyOther)} s). ` +
+          `Máximo atrasados ${maxBacklog}. ` +
+          `Último pendiente recibido a los ${seconds(lastArrival - startedAt)} s.`,
+          `Load profile: ${seconds(total)} s in total. ` +
+          `Waiting for WhatsApp ${seconds(waiting)} s. ` +
+          `Processing ${seconds(busyCpu + busyOther)} s (CPU ${seconds(busyCpu)} s, other waits ${seconds(busyOther)} s). ` +
+          `Most behind ${maxBacklog}. ` +
+          `Last pending message received at ${seconds(lastArrival - startedAt)} s.`,
+        )
       );
     };
 

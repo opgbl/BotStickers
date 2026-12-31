@@ -2,17 +2,20 @@
 
 const fs = require('fs').promises;
 const logger = require('../utils/logger');
+const { t } = require('../utils/lang');
 const { downloadToFile } = require('../utils/downloadFile');
 const { sendReaction, unwrapMessage, filepathTemp } = require('../utils/common');
 const { execFfmpeg, FfmpegBusyError } = require('../utils/ffmpegQueue');
 const { withUploadRetry } = require('../utils/mediaUpload');
-const ffmpegPath = require('../utils/ffmpegBin').resolveFfmpegPath();
+const { resolveFfmpegPath, SAFE_INPUT } = require('../utils/ffmpegBin');
+
+const ffmpegPath = resolveFfmpegPath();
 
 const MAX_FILE_SIZE = 30 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT = 2 * 60 * 1000;
 const FFMPEG_TIMEOUT = 2 * 60 * 1000;
 
-const USAGE = '*Video a MP3*\n\nEnvía un video con `#cmp3` o responde a un video con `#cmp3`.';
+const usage = () => t('Envía un video con `#cmp3` o responde a un video con `#cmp3`.', 'Send a video with `#cmp3` or reply to a video with `#cmp3`.');
 
 function findVideo(message) {
   const own = unwrapMessage(message.message);
@@ -33,7 +36,7 @@ function findVideo(message) {
 
 function toMp3(input, output) {
   const args = [
-    '-hide_banner', '-loglevel', 'error', '-y', '-i', input,
+    '-hide_banner', '-loglevel', 'error', '-y', ...SAFE_INPUT, '-i', input,
     '-vn', '-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', '128k', '-map_metadata', '-1', output,
   ];
   return new Promise((resolve, reject) => {
@@ -51,11 +54,11 @@ function toMp3(input, output) {
 
 const handler = async (message, sock, reply) => {
   const video = findVideo(message);
-  if (!video) return reply(USAGE);
-  if (video.invalid) return reply(`*⚠️ Se necesita un video*\n\n${USAGE.split('\n\n')[1]}`);
+  if (!video) return reply(`${t('*Video a MP3*', '*Video to MP3*')}\n\n${usage()}`);
+  if (video.invalid) return reply(`${t('*⚠️ Se necesita un video*', '*⚠️ A video is needed*')}\n\n${usage()}`);
 
   const declared = Number(video.content.fileLength) || 0;
-  const tooBig = (bytes) => reply(`*⚠️ Límite de tamaño excedido*\n\n› Tamaño del video: ${(bytes / 1048576).toFixed(1)} MB\n› Límite permitido: ${MAX_FILE_SIZE / 1048576} MB`);
+  const tooBig = (bytes) => reply(t(`*⚠️ Límite de tamaño excedido*\n\n› Tamaño del video: ${(bytes / 1048576).toFixed(1)} MB\n› Límite permitido: ${MAX_FILE_SIZE / 1048576} MB`, `*⚠️ Size limit exceeded*\n\n› Video size: ${(bytes / 1048576).toFixed(1)} MB\n› Allowed limit: ${MAX_FILE_SIZE / 1048576} MB`));
   if (declared > MAX_FILE_SIZE) return tooBig(declared);
 
   const input = filepathTemp('cmp3_in', '.mp4');
@@ -73,10 +76,10 @@ const handler = async (message, sock, reply) => {
     if (e instanceof FfmpegBusyError) return sendReaction(sock, message, '🕐');
     await sendReaction(sock, message, '❌');
     if (e.tooBig) return tooBig(Math.max(e.bytes || 0, declared));
-    if (e.noAudio) return reply('*ⓘ Video sin audio*\n\nEl video no contiene audio.');
+    if (e.noAudio) return reply(t('*ⓘ Video sin audio*\n\nEl video no contiene audio.', '*ⓘ Video without audio*\n\nThe video has no audio.'));
     logger.error(`[#cmp3] ${e?.stack || e}`);
-    if (e.timeout) return reply('*❌ Tiempo de espera agotado*\n\nLa conversión tardó demasiado. Inténtalo de nuevo.');
-    await reply('*❌ Conversión fallida*\n\nNo se pudo convertir el video a MP3.');
+    if (e.timeout) return reply(t('*❌ Tiempo de espera agotado*\n\nLa conversión tardó demasiado. Inténtalo de nuevo.', '*❌ Timed out*\n\nThe conversion took too long. Please try again.'));
+    await reply(t('*❌ Conversión fallida*\n\nNo se pudo convertir el video a MP3.', '*❌ Conversion failed*\n\nThe video could not be converted to MP3.'));
   } finally {
     await Promise.all([fs.unlink(input).catch(() => {}), fs.unlink(output).catch(() => {})]);
   }

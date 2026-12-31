@@ -1,3 +1,5 @@
+const { t } = require('./lang');
+
 const COMMAND_GAP_MS  = 1 * 1000;
 const HEAVY_GAP_MS    = 5 * 1000;
 const USER_WINDOW_MS  = 10 * 1000;
@@ -98,12 +100,12 @@ function checkRateLimit(userId, { chatId, isGroup = false, heavy = false, sticke
 }
 
 function rateLimitMessage({ reason, remaining }) {
-  if (reason === 'sticker') return `*🕐 Límite por hora alcanzado*\n\n› Límite: ${STICKER_MAX} stickers por hora.\n› Tiempo restante: ${Math.ceil(remaining / 60)} min.\n\nPodrás crear más stickers cuando termine la espera.`;
-  if (reason === 'group') return `*🕐 Grupo ocupado*\n\nEl bot está recibiendo demasiados comandos en este grupo.\n\n_Tiempo de espera: ${remaining} s._`;
-  if (reason === 'heavy') return `*🕐 Límite de conversiones*\n\n› Límite: ${HEAVY_MAX} conversiones por minuto.\n› Tiempo de espera: ${remaining} s.`;
-  if (reason === 'heavyCooldown') return `*🕐 Espera un momento*\n\nPodrás realizar otra conversión en ${remaining} s.`;
-  if (reason === 'cooldown') return `*🕐 Intervalo entre comandos*\n\nEspera ${remaining} s antes de enviar otro comando.`;
-  return `*🕐 Demasiadas solicitudes*\n\nEspera ${remaining} s antes de continuar.`;
+  if (reason === 'sticker') return t(`*🕐 Límite por hora alcanzado*\n\n› Límite: ${STICKER_MAX} stickers por hora.\n› Tiempo restante: ${Math.ceil(remaining / 60)} min.\n\nPodrás crear más stickers cuando termine la espera.`, `*🕐 Hourly limit reached*\n\n› Limit: ${STICKER_MAX} stickers per hour.\n› Time left: ${Math.ceil(remaining / 60)} min.\n\nYou can create more stickers when the wait is over.`);
+  if (reason === 'group') return t(`*🕐 Grupo ocupado*\n\nEl bot está recibiendo demasiados comandos en este grupo.\n\n_Tiempo de espera: ${remaining} s._`, `*🕐 Busy group*\n\nThe bot is getting too many commands in this group.\n\n_Wait time: ${remaining} s._`);
+  if (reason === 'heavy') return t(`*🕐 Límite de conversiones*\n\n› Límite: ${HEAVY_MAX} conversiones por minuto.\n› Tiempo de espera: ${remaining} s.`, `*🕐 Conversion limit*\n\n› Limit: ${HEAVY_MAX} conversions per minute.\n› Wait time: ${remaining} s.`);
+  if (reason === 'heavyCooldown') return t(`*🕐 Espera un momento*\n\nPodrás realizar otra conversión en ${remaining} s.`, `*🕐 Wait a moment*\n\nYou can do another conversion in ${remaining} s.`);
+  if (reason === 'cooldown') return t(`*🕐 Intervalo entre comandos*\n\nEspera ${remaining} s antes de enviar otro comando.`, `*🕐 Time between commands*\n\nWait ${remaining} s before sending another command.`);
+  return t(`*🕐 Demasiadas solicitudes*\n\nEspera ${remaining} s antes de continuar.`, `*🕐 Too many requests*\n\nWait ${remaining} s before continuing.`);
 }
 
 module.exports = { checkRateLimit, shouldNotifyLimit, rateLimitMessage, HEAVY_COMMANDS, STICKER_COMMANDS };

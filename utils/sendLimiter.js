@@ -1,6 +1,7 @@
 'use strict';
 
 const logger = require('./logger');
+const { t } = require('./lang');
 const { hasPriority } = require('./ffmpegQueue');
 
 const STICKER_PER_MIN = 20;
@@ -69,7 +70,7 @@ function pauseSending() {
   const ms = Math.min(PAUSE_MS * 2 ** pause.strikes, MAX_PAUSE_MS);
   pause.strikes++;
   pause.until = now + ms;
-  logger.warn(`WhatsApp respondió rate-overlimit (demasiadas solicitudes). El bot deja de enviar ${Math.round(ms / 60000)} min para no arriesgar un baneo.`);
+  logger.warn(t(`WhatsApp respondió rate-overlimit (demasiadas solicitudes). El bot deja de enviar ${Math.round(ms / 60000)} min para no arriesgar un baneo.`, `WhatsApp answered rate-overlimit (too many requests). The bot stops sending for ${Math.round(ms / 60000)} min to avoid the risk of a ban.`));
 }
 
 // Las reacciones se descartan; el resto se reintenta hasta 3 veces sin volver a convertirlo.
@@ -94,7 +95,7 @@ function schedule(kind, withConnectedSocket, fn) {
     const i = urgent ? lane.queue.findIndex((j) => !j.urgent) : -1;
     lane.queue.splice(i < 0 ? lane.queue.length : i, 0, job);
     if (lane.queue.length % 10 === 0) {
-      logger.info(`[sendLimiter] ${lane.queue.length} envíos en espera (${kind === 'sticker' ? 'stickers' : 'mensajes'}).`);
+      logger.info(t(`[sendLimiter] ${lane.queue.length} envíos en espera (${kind === 'sticker' ? 'stickers' : 'mensajes'}).`, `[sendLimiter] ${lane.queue.length} sends waiting (${kind === 'sticker' ? 'stickers' : 'messages'}).`));
     }
     pump(lane);
   });

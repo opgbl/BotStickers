@@ -6,6 +6,7 @@
 const dns = require('dns');
 const https = require('https');
 const logger = require('./logger');
+const { t } = require('./lang');
 
 const RETRY_DELAY_MS = 2000;
 const UPLOAD_WARNING = /^Error in uploading to (\S+)/;
@@ -16,15 +17,15 @@ function firstLine(text) {
 
 function uploadReason(obj) {
   if (obj?.trace) return firstLine(obj.trace);
-  if (obj?.uploadResult !== undefined) return `respuesta del servidor: ${JSON.stringify(obj.uploadResult)}`;
-  return 'sin detalle';
+  if (obj?.uploadResult !== undefined) return t(`respuesta del servidor: ${JSON.stringify(obj.uploadResult)}`, `server response: ${JSON.stringify(obj.uploadResult)}`);
+  return t('sin detalle', 'no detail');
 }
 
 function logUploadErrors(baileysLogger) {
   const original = baileysLogger.warn;
   baileysLogger.warn = function warn(obj, msg, ...rest) {
     const host = typeof msg === 'string' && UPLOAD_WARNING.exec(msg)?.[1];
-    if (host) logger.warn(`No se pudo subir el archivo a ${host}: ${uploadReason(obj)}`);
+    if (host) logger.warn(t(`No se pudo subir el archivo a ${host}: ${uploadReason(obj)}`, `Couldn't upload the file to ${host}: ${uploadReason(obj)}`));
     return original.call(this, obj, msg, ...rest);
   };
   return baileysLogger;
@@ -52,7 +53,7 @@ async function withUploadRetry(sock, send) {
     return await send();
   } catch (error) {
     if (!isUploadFailure(error) || typeof sock.refreshMediaConn !== 'function') throw error;
-    logger.warn(`La subida a WhatsApp falló en todos los servidores. Reintentando con servidores nuevos${ipv4Only ? '' : ' y solo por IPv4'}.`);
+    logger.warn(t(`La subida a WhatsApp falló en todos los servidores. Reintentando con servidores nuevos${ipv4Only ? '' : ' y solo por IPv4'}.`, `The upload to WhatsApp failed on every server. Trying again with new servers${ipv4Only ? '' : ' and only over IPv4'}.`));
     useIpv4ForUploads();
     await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
     await sock.refreshMediaConn(true);

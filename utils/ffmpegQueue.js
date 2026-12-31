@@ -3,6 +3,7 @@
 const { execFile } = require('child_process');
 const { AsyncLocalStorage } = require('async_hooks');
 const logger = require('./logger');
+const { t } = require('./lang');
 
 const MAX_CONCURRENT = Number(process.env.FFMPEG_MAX_CONCURRENT) || 3;
 const MAX_WAITING = 30;
@@ -23,21 +24,21 @@ function tellWaiting(notice, entry) {
 
 class FfmpegBusyError extends Error {
   constructor() {
-    super('cola de ffmpeg llena');
-    this.userMsg = '*🕐 Bot ocupado*\n\nHay demasiados archivos en proceso. Inténtalo de nuevo en un momento.';
+    super(t('cola de ffmpeg llena', 'ffmpeg queue full'));
+    this.userMsg = t('*🕐 Bot ocupado*\n\nHay demasiados archivos en proceso. Inténtalo de nuevo en un momento.', '*🕐 Bot busy*\n\nToo many files are being processed. Please try again in a moment.');
   }
 }
 
 function logSystemKill(signal) {
-  const who = process.platform === 'android' ? 'Android' : 'El sistema';
+  const who = process.platform === 'android' ? 'Android' : t('El sistema', 'The system');
   const why = process.platform === 'android'
-    ? 'Suele pasar cuando Termux está en segundo plano o el teléfono tiene poca memoria.'
-    : 'Suele pasar cuando falta memoria.';
-  logger.warn(`${who} cerró ffmpeg (señal ${signal}). ${why}`);
+    ? t('Suele pasar cuando Termux está en segundo plano o el teléfono tiene poca memoria.', 'This usually happens when Termux is in the background or the phone is low on memory.')
+    : t('Suele pasar cuando falta memoria.', 'This usually happens when memory runs out.');
+  logger.warn(t(`${who} cerró ffmpeg (señal ${signal}). ${why}`, `${who} closed ffmpeg (signal ${signal}). ${why}`));
 }
 
 function systemKillError(signal) {
-  return Object.assign(new Error(`ffmpeg: el sistema lo cerró (${signal})`), { systemKill: signal });
+  return Object.assign(new Error(t(`ffmpeg: el sistema lo cerró (${signal})`, `ffmpeg: closed by the system (${signal})`)), { systemKill: signal });
 }
 
 function acquire() {
@@ -67,7 +68,7 @@ function acquire() {
     state.waiting.push(entry);
     tellWaiting(notice, entry);
     if (state.waiting.length % 5 === 0) {
-      logger.info(`[ffmpegQueue] ${state.waiting.length} trabajos en espera (${state.active} activos).`);
+      logger.info(t(`[ffmpegQueue] ${state.waiting.length} trabajos en espera (${state.active} activos).`, `[ffmpegQueue] ${state.waiting.length} jobs waiting (${state.active} active).`));
     }
   });
 }

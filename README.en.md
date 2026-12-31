@@ -18,8 +18,8 @@ so you can open them and read what they do.
 - Only replies when someone sends a command (#menu, #s, #s+a, #toimg, #tomp4,
   #cmp3, #recortar, #s-audio, #sr, #s-name and the owner commands). It
   never sends messages on its own or posts statuses.
-- The owner commands (#menu-owner, #grupos, #privado, #limite, #s-links, #listagrupos, #permitir,
-  #quitar, #paquete and #duracion) only work from your personal number. If someone else sends
+- The owner commands (#menu-owner, #grupos, #privado, #dueño, #limite, #s-links, #listagrupos, #permitir,
+  #quitar, #paquete, #duracion and #language) only work from your personal number. If someone else sends
   them, the bot doesn't answer.
 - Turns the photos and videos people send into stickers, and deletes the
   temporary files by itself.
@@ -68,7 +68,7 @@ the bot's folder.
 You can also log out the session from WhatsApp, in Linked devices.
 
 Your owner number is saved in `config/owners.json`, and what you choose
-with #grupos, #privado, #limite, #s-links, #permitir, #paquete and #duracion is saved in
+with #grupos, #privado, #dueño, #limite, #s-links, #permitir, #paquete and #duracion is saved in
 `config/settings.json`. Both files stay on your phone or PC.
 
 #### Things to keep in mind
@@ -104,12 +104,12 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | --- | --- |
 | `#menu` | Shows the list of commands |
 | `#s` | Turns a photo or video into a sticker, cropped square (1:1) |
-| `#s completo` | Same, but with the whole photo or video (not cropped) |
+| `#s completo` or `#s c` | Same, but with the whole photo or video (not cropped) |
 | `#s "hola"` | Sticker with the text "hola" at the bottom |
 | `#s <link>` | Sticker from a link (TikTok, Facebook, X, YouTube, Instagram or Pinterest), cropped square and centered |
-| `#s <link> completo` | Same, but with the whole video centered (not cropped) |
+| `#s <link> completo` or `#s <link> c` | Same, but with the whole video centered (not cropped) |
 | `#s+a` | Video sticker with sound, cropped square (1:1) |
-| `#s+a completo` | Same, but with the whole video (not cropped) |
+| `#s+a completo` or `#s+a c` | Same, but with the whole video (not cropped) |
 | `#s+a +a "name"` | Sticker with sound and the author you choose. Also works with `#s` and links |
 | `#s+a +p "name" +a "name"` | Same, and also changes the pack name |
 | `#s+a <link>` | Sticker with sound from a link |
@@ -135,13 +135,16 @@ start it, after you choose how to link it, and saves it in
 else sends them, the bot doesn't answer.
 
 The bot always works for the owner, even when it's turned off in groups
-or private chats.
+or private chats. With `#dueño off` it only works where it's allowed and in
+their private chat.
 
 | Command | What it does |
 | --- | --- |
 | `#menu-owner` | Shows the list of owner commands |
 | `#grupos on` / `#grupos off` | Lets the bot work in groups or not |
 | `#privado on` / `#privado off` | Lets the bot work in private chats or not |
+| `#dueño on` / `#dueño off` | Lets the owner use the bot in every chat, or only in the allowed ones (on by default). `#owner` works too |
+| `#language es` / `#language en` | Changes the bot's language to Spanish or English. `#idioma` works too |
 | `#limite on` / `#limite off` | Turns the command limit on or off for everyone (off by default) |
 | `#s-links on` / `#s-links off` | Lets users make stickers from links or not (on by default) |
 | `#listagrupos` | Shows the groups the bot is in |
@@ -159,6 +162,30 @@ The number for `#permitir` and `#quitar` is the one shown in
 `#listagrupos`. You can also send `#permitir` or `#quitar` inside the
 group, without a number. If no groups are allowed, the bot works in all
 of them.
+
+To make the bot work only in one group and in your private chat, send this
+in your private chat, with the number of your group:
+
+```
+#permitir 1
+#privado off
+#dueño off
+```
+
+Your private chat is the chat with yourself, or yours with the bot if the
+bot uses another number. The bot always works for you there.
+
+#### Change the language
+
+The bot asks for the language when it opens if you haven't chosen one yet. If
+you already had the bot, it asks after updating. If you don't answer within
+60 seconds, it continues in Spanish and asks again next time.
+
+To change it later, send `#language en` or `#language es`. Replies change right away, and
+the startup messages change the next time you open the bot. The command
+names are the same in both languages.
+
+Your choice is saved in `config/lang`.
 
 #### Change the owner number
 
@@ -230,7 +257,7 @@ what protects the number from a ban the most.
 
 Send `#s` or `#s+a` followed by a video link, for example
 `#s https://vm.tiktok.com/...`. The bot downloads the video, removes the
-black borders and crops it square. If you add `completo`, it doesn't crop
+black borders and crops it square. If you add `completo` or `c`, it doesn't crop
 it and the whole video is shown. With `#s+a` the sticker has the video's
 sound.
 
@@ -351,7 +378,8 @@ If it's from a link, you can pick just one part: `#s+a <link> 0:15-0:27`.
    pkg update -y && pkg upgrade -y -o Dpkg::Options::="--force-confnew" && pkg install -y git && git clone https://github.com/opgbl/botstickers ~/botstickers && cd ~/botstickers && bash start.sh
    ```
 
-   The first time takes a few minutes, because it downloads everything the bot needs.
+   First choose the language: `1` Spanish or `2` English. Then it takes a few
+   minutes, because it downloads everything the bot needs.
 3. Choose how to link the bot: `1` with a code or `2` with a QR.
 4. The bot asks for your personal number, the owner's. If you chose a code,
    it first asks for the number you're going to link too. Type the numbers
@@ -384,7 +412,7 @@ command again.
 ### Stop the bot
 
 Press `CTRL` + `C` (the `CTRL` key is in the row of keys above the
-keyboard). If it says "Reiniciando en 5 s", press `CTRL` + `C` again
+keyboard). If it says "Restarting in 5 s", press `CTRL` + `C` again
 before it starts again.
 
 If Android closed Termux and the bot keeps replying even though you can't
@@ -412,7 +440,7 @@ copy before starting. That way there are never two copies at once.
 ### Update the bot
 
 Every time you start the bot with `bash start.sh`, it checks for a new
-version and asks if you want to update. Type `si` and Enter.
+version and asks if you want to update. Type `yes` and Enter.
 
 To update by hand, stop the bot and type:
 
@@ -519,7 +547,8 @@ linked device").
    typed the command. If you didn't change folders, it's
    `C:\Users\YourUser\botstickers`.
 
-4. Open `iniciar.bat`. The first time, it installs the dependencies.
+4. Open `iniciar.bat`. The first time, it asks for the language (`1` Spanish
+   or `2` English) and installs the dependencies.
 5. Choose how to link the bot: `1` with a code or `2` with a QR.
 6. The bot asks for your personal number, the owner's. If you chose a code,
    it first asks for the number you're going to link too. Type the numbers
@@ -540,11 +569,12 @@ Open `iniciar.bat` again. You don't need to link it again.
 ### Update the bot
 
 Every time you open `iniciar.bat`, it checks for a new version and asks
-if you want to update. Type `si` and Enter. You keep your session and
+if you want to update. Type `yes` and Enter. You keep your session and
 settings.
 
-If `iniciar.bat` never says "Buscando actualizaciones...", you have an
-old version that doesn't update itself. Update it by hand once:
+If `iniciar.bat` never says "Checking for updates..." (or "Buscando
+actualizaciones..." in Spanish), you have an old version that doesn't update
+itself. Update it by hand once:
 
 1. Stop the bot.
 2. Download the ZIP again and unzip it into a new folder.
@@ -596,7 +626,7 @@ link another number.
 4. Tap the bot's device and then Log out.
 
 After this the bot can't get in anymore. If you start it, it will show
-"Sesión cerrada por WhatsApp". To use it again, follow the steps in
+"WhatsApp logged the bot out". To use it again, follow the steps in
 "Connection problems or linking again" for Termux or Windows.
 
 If you change phones or link the bot again, also remove the old device

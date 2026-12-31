@@ -1,13 +1,14 @@
 const fs = require('fs');
 const { execFile } = require('child_process');
 const { execFfmpeg } = require('../utils/ffmpegQueue');
-const ffmpegPath = require('../utils/ffmpegBin').resolveFfmpegPath();
+const { resolveFfmpegPath, SAFE_INPUT } = require('../utils/ffmpegBin');
 const { downloadToFile } = require('../utils/downloadFile');
 const { sendReaction, filepathTemp, getMessageContent, unwrapMessage } = require('../utils/common');
 const logger = require('../utils/logger');
+const { t } = require('../utils/lang');
 
 const MAX_SECONDS = 5 * 60;
-const TOO_LONG_MSG = `*⚠️ Video demasiado largo*\n\n› Duración máxima: ${MAX_SECONDS / 60} minutos.`;
+const tooLongMsg = () => t(`*⚠️ Video demasiado largo*\n\n› Duración máxima: ${MAX_SECONDS / 60} minutos.`, `*⚠️ Video too long*\n\n› Maximum length: ${MAX_SECONDS / 60} minutes.`);
 const MAX_BYTES = 50 * 1024 * 1024;
 const MAX_DOC_BYTES = 100 * 1024 * 1024;
 const FFMPEG_TIMEOUT = 300 * 1000;
@@ -35,9 +36,9 @@ function inTurn(task) {
 }
 
 const MODES = {
-  recorte: { aliases: ['recorte', 'recortar', 'crop', 'corte'], label: 'recortado', title: 'Video recortado' },
-  barras:  { aliases: ['barras', 'bordes', 'negro', 'pad'], label: 'con barras', title: 'Video con barras negras' },
-  blur:    { aliases: ['blur', 'fondo', 'difuminado', 'desenfoque'], label: 'con fondo difuminado', title: 'Video con fondo difuminado' },
+  recorte: { aliases: ['recorte', 'recortar', 'crop', 'corte'], label: 'recortado', title: () => t('Video recortado', 'Video cropped') },
+  barras:  { aliases: ['barras', 'bordes', 'negro', 'pad'], label: 'con barras', title: () => t('Video con barras negras', 'Video with black bars') },
+  blur:    { aliases: ['blur', 'fondo', 'difuminado', 'desenfoque'], label: 'con fondo difuminado', title: () => t('Video con fondo difuminado', 'Video with blurred background') },
 };
 
 function parseMode(arg) {
@@ -48,7 +49,7 @@ function parseMode(arg) {
 
 function runFfmpeg(args) {
   return new Promise((resolve, reject) => {
-    execFfmpeg(ffmpegPath, args, { timeout: FFMPEG_TIMEOUT, maxBuffer: 20 * 1024 * 1024 }, (err, _stdout, stderr) => {
+    execFfmpeg(resolveFfmpegPath(), args, { timeout: FFMPEG_TIMEOUT, maxBuffer: 20 * 1024 * 1024 }, (err, _stdout, stderr) => {
       if (err) {
         if (err.userMsg) return reject(err);
         const tail = String(stderr || '').trim().split('\n').slice(-3).join(' | ');
@@ -61,7 +62,7 @@ function runFfmpeg(args) {
 
 function probe(inputPath) {
   return new Promise((resolve) => {
-    execFile(ffmpegPath, ['-hide_banner', '-i', inputPath], { timeout: 30000 }, (_err, _out, stderr) => {
+    execFile(resolveFfmpegPath(), ['-hide_banner', ...SAFE_INPUT, '-i', inputPath], { timeout: 30000 }, (_err, _out, stderr) => {
       const info = String(stderr || '');
       const d = info.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
       const videoLine = info.split('\n').find(l => /Stream #\d+:\d+.*?: Video:/.test(l)) || '';
@@ -103,7 +104,7 @@ function buildFilter(mode, s) {
 function buildArgs(inputPath, outputPath, mode, side, withAudio, hq) {
   const args = [
     '-hide_banner', '-loglevel', 'error', '-y',
-    '-i', inputPath,
+    ...SAFE_INPUT, '-i', inputPath,
     '-filter_complex', buildFilter(mode, side),
     '-map', '[v]',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', hq ? '17' : '23', '-pix_fmt', 'yuv420p',
@@ -116,9 +117,9 @@ function buildArgs(inputPath, outputPath, mode, side, withAudio, hq) {
 
 async function toSquare(inputPath, outputPath, mode, hq) {
   const info = await probe(inputPath);
-  if (!info.hasVideo) throw Object.assign(new Error('sin stream de video'), { userMsg: '*⚠️ Archivo inválido*\n\nEl archivo enviado no es un video válido.' });
+  if (!info.hasVideo) throw Object.assign(new Error(t('sin stream de video', 'no video stream')), { userMsg: t('*⚠️ Archivo inválido*\n\nEl archivo enviado no es un video válido.', '*⚠️ Invalid file*\n\nThe file you sent is not a valid video.') });
   if (info.seconds > MAX_SECONDS) {
-    throw Object.assign(new Error('video muy largo'), { userMsg: TOO_LONG_MSG });
+    throw Object.assign(new Error(t('video muy largo', 'video too long')), { userMsg: tooLongMsg() });
   }
   const side = squareSide(info, mode, hq);
   await runFfmpeg(buildArgs(inputPath, outputPath, mode, side, info.hasAudio, hq));
@@ -150,7 +151,7 @@ async function downloadVideo(media, type, filePath, maxBytes) {
   try {
     await downloadToFile(media, type, filePath, { maxBytes, timeoutMs: DOWNLOAD_TIMEOUT });
   } catch (err) {
-    if (err.tooBig) err.userMsg = '*⚠️ Límite de tamaño del video excedido*\n\nEl archivo supera el tamaño permitido.';
+    if (err.tooBig) err.userMsg = t('*⚠️ Límite de tamaño del video excedido*\n\nEl archivo supera el tamaño permitido.', '*⚠️ Video size limit exceeded*\n\nThe file is larger than allowed.');
     throw err;
   }
 }
@@ -165,19 +166,19 @@ module.exports = {
 
     const usage = [
       '',
-      '╭─「 *EDITAR VIDEO* 」',
-      '╰─ _Formato cuadrado 1:1_',
+      t('╭─「 *EDITAR VIDEO* 」', '╭─「 *EDIT VIDEO* 」'),
+      t('╰─ _Formato cuadrado 1:1_', '╰─ _Square 1:1 format_'),
       '',
-      'Responde a un video con uno de estos comandos:',
+      t('Responde a un video con uno de estos comandos:', 'Reply to a video with one of these commands:'),
       '',
       '› *#recortar*',
-      '   Recorta los lados (modo predeterminado).',
+      t('   Recorta los lados (modo predeterminado).', '   Crops the sides (default mode).'),
       '› *#recortar barras*',
-      '   Mantiene el video completo con barras negras.',
+      t('   Mantiene el video completo con barras negras.', '   Keeps the whole video with black bars.'),
       '› *#recortar blur*',
-      '   Mantiene el video completo con fondo difuminado.',
+      t('   Mantiene el video completo con fondo difuminado.', '   Keeps the whole video with a blurred background.'),
       '',
-      '_Envía el video como documento para recibirlo en alta calidad._',
+      t('_Envía el video como documento para recibirlo en alta calidad._', '_Send the video as a document to get it back in high quality._'),
     ].join('\n');
 
     const mode = parseMode(arg);
@@ -190,11 +191,11 @@ module.exports = {
     const maxBytes = asDoc ? MAX_DOC_BYTES : MAX_BYTES;
 
     const seconds = Number(source.media.seconds) || 0;
-    if (seconds > MAX_SECONDS) return reply(TOO_LONG_MSG);
+    if (seconds > MAX_SECONDS) return reply(tooLongMsg());
     const size = Number(source.media.fileLength) || 0;
-    if (size > maxBytes) return reply(`*⚠️ Límite de tamaño del video excedido*\n\n› Tamaño máximo: ${maxBytes / 1048576} MB.`);
+    if (size > maxBytes) return reply(t(`*⚠️ Límite de tamaño del video excedido*\n\n› Tamaño máximo: ${maxBytes / 1048576} MB.`, `*⚠️ Video size limit exceeded*\n\n› Maximum size: ${maxBytes / 1048576} MB.`));
 
-    if (queue.pending >= MAX_QUEUE) return reply('*🕐 Cola de videos llena*\n\nHay demasiados videos en proceso. Inténtalo de nuevo en un momento.');
+    if (queue.pending >= MAX_QUEUE) return reply(t('*🕐 Cola de videos llena*\n\nHay demasiados videos en proceso. Inténtalo de nuevo en un momento.', '*🕐 Video queue full*\n\nToo many videos are being processed. Please try again in a moment.'));
 
     const release = reserveSlot();
     sendReaction(sock, message, '⌛');
@@ -207,7 +208,7 @@ module.exports = {
       const side = await inTurn(() => toSquare(inputPath, outputPath, mode, asDoc));
       release();
 
-      const caption = `*✅ ${MODES[mode].title}*\n› Formato: 1:1\n› Resolución: ${side} × ${side}`;
+      const caption = `*✅ ${MODES[mode].title()}*\n› ${t('Formato', 'Format')}: 1:1\n› ${t('Resolución', 'Resolution')}: ${side} × ${side}`;
       const baseName = (source.media.fileName || 'video').replace(/\.[^.]+$/, '');
       const content = asDoc
         ? { document: fs.readFileSync(outputPath), mimetype: 'video/mp4', fileName: `${baseName}_1x1.mp4`, caption }
@@ -221,8 +222,8 @@ module.exports = {
       await sendReaction(sock, message, '❌');
       const timedOut = /timeout|SIGKILL/i.test(err.message);
       reply(err.userMsg || (timedOut
-        ? '*❌ Conversión cancelada*\n\nEl video tardó demasiado en procesarse.'
-        : '*❌ Error de conversión*\n\nNo se pudo convertir el video al formato 1:1.'));
+        ? t('*❌ Conversión cancelada*\n\nEl video tardó demasiado en procesarse.', '*❌ Conversion canceled*\n\nThe video took too long to process.')
+        : t('*❌ Error de conversión*\n\nNo se pudo convertir el video al formato 1:1.', '*❌ Conversion error*\n\nThe video could not be converted to 1:1.')));
     } finally {
       release();
       try { fs.unlinkSync(inputPath); } catch {}

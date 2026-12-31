@@ -1,6 +1,7 @@
 'use strict';
 
 const { wrapText } = require('./wrapText');
+const { t } = require('./lang');
 
 const MAX_WIDTH = 46;
 const MIN_COLUMNS = 42;
@@ -22,8 +23,8 @@ function newsLines({ lines, count }, width, room) {
     used += item.length;
   }
   const hidden = count - shown.length;
-  if (!shown.length) return [`• ${count === 1 ? '1 cambio' : `${count} cambios`}`];
-  return [...shown.flat(), ...(hidden > 0 ? [`  y ${hidden} más`] : [])];
+  if (!shown.length) return [`• ${count === 1 ? t('1 cambio', '1 change') : t(`${count} cambios`, `${count} changes`)}`];
+  return [...shown.flat(), ...(hidden > 0 ? [t(`  y ${hidden} más`, `  and ${hidden} more`)] : [])];
 }
 
 function renderPoster(offer, columns, rows, paint) {
@@ -45,7 +46,7 @@ function renderPoster(offer, columns, rows, paint) {
 
   const box = [
     edge(`╭${bar}╮`),
-    center('ACTUALIZACIÓN DISPONIBLE', '1;32'),
+    center(t('ACTUALIZACIÓN DISPONIBLE', 'UPDATE AVAILABLE'), '1;32'),
     center([offer.versions, offer.date].filter(Boolean).join(' · '), '0'),
     edge(`├${bar}┤`),
     row(),
@@ -55,11 +56,11 @@ function renderPoster(offer, columns, rows, paint) {
   const y = box.length + 1;
   box.push(
     pair(top, top),
-    pair(face('ACTUALIZAR'), face('AHORA NO')),
+    pair(face(t('ACTUALIZAR', 'UPDATE')), face(t('AHORA NO', 'NOT NOW'))),
     pair(bottom, bottom),
     edge(`╰${bar}╯`),
   );
-  const hint = 'Toca un botón o usa S / N';
+  const hint = t('Toca un botón o usa S / N', 'Tap a button or use Y / N');
   box.push(`${pad(hint, width + 2)[0]}${edge(hint)}`);
 
   const x = margin + 4;
@@ -76,7 +77,7 @@ function readAnswer(data, areas) {
     if (hit) return hit.value;
   }
   if (data.startsWith('\x1b')) return null;
-  if (/^s/i.test(data)) return true;
+  if (/^[sy]/i.test(data)) return true;
   if (/^n/i.test(data) || data === '\x03') return false;
   return null;
 }

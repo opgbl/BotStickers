@@ -17,8 +17,8 @@ así que puedes abrirlos y leer lo que hacen.
 - Responde solo cuando alguien manda un comando (#menu, #s, #s+a, #toimg,
   #tomp4, #cmp3, #recortar, #s-audio, #sr, #s-name y los del dueño).
   Nunca manda mensajes por su cuenta ni publica estados.
-- Los comandos del dueño (#menu-owner, #grupos, #privado, #limite, #s-links, #listagrupos,
-  #permitir, #quitar, #paquete y #duracion) solo funcionan con tu número personal. Si otra persona los
+- Los comandos del dueño (#menu-owner, #grupos, #privado, #dueño, #limite, #s-links, #listagrupos,
+  #permitir, #quitar, #paquete, #duracion e #idioma) solo funcionan con tu número personal. Si otra persona los
   manda, el bot no le contesta.
 - Convierte en stickers las fotos y videos que le mandan, y borra solo
   los archivos temporales.
@@ -68,7 +68,7 @@ También puedes cerrar la sesión desde WhatsApp, en Dispositivos
 vinculados.
 
 Tu número de dueño se guarda en `config/owners.json`, y lo que eliges con
-#grupos, #privado, #limite, #s-links, #permitir, #paquete y #duracion se guarda en `config/settings.json`. Los
+#grupos, #privado, #dueño, #limite, #s-links, #permitir, #paquete y #duracion se guarda en `config/settings.json`. Los
 dos archivos se quedan en tu teléfono o en tu PC.
 
 #### Cosas a tener en cuenta
@@ -104,12 +104,12 @@ https://github.com/user-attachments/assets/dbd03b35-76f3-4806-a1fa-f1958b2dbc60
 | --- | --- |
 | `#menu` | Muestra la lista de comandos |
 | `#s` | Convierte una foto o video en sticker, recortado cuadrado (1:1) |
-| `#s completo` | Igual, pero con la foto o el video entero (sin recortar) |
+| `#s completo` o `#s c` | Igual, pero con la foto o el video entero (sin recortar) |
 | `#s "hola"` | Sticker con el texto "hola" abajo |
 | `#s <link>` | Sticker desde un link (TikTok, Facebook, X, YouTube, Instagram o Pinterest), recortado cuadrado y centrado |
-| `#s <link> completo` | Igual, pero con el video completo centrado (sin recortar) |
+| `#s <link> completo` o `#s <link> c` | Igual, pero con el video completo centrado (sin recortar) |
 | `#s+a` | Sticker de video con sonido, recortado cuadrado (1:1) |
-| `#s+a completo` | Igual, pero con el video entero (sin recortar) |
+| `#s+a completo` o `#s+a c` | Igual, pero con el video entero (sin recortar) |
 | `#s+a +a "nombre"` | Sticker con sonido y el autor que elijas. También con `#s` y con links |
 | `#s+a +p "nombre" +a "nombre"` | Igual, y también cambia el nombre del paquete |
 | `#s+a <link>` | Sticker con sonido desde un link |
@@ -134,13 +134,16 @@ inicias, después de elegir cómo vincularlo, y lo guarda en
 persona los manda, el bot no le contesta.
 
 Al dueño el bot le funciona siempre, aunque esté apagado en grupos o en
-chats privados.
+chats privados. Con `#dueño off` solo le funciona donde esté permitido y
+en su chat privado.
 
 | Comando | Qué hace |
 | --- | --- |
 | `#menu-owner` | Muestra la lista de comandos del dueño |
 | `#grupos on` / `#grupos off` | Deja que el bot funcione o no en grupos |
 | `#privado on` / `#privado off` | Deja que el bot funcione o no en chats privados |
+| `#dueño on` / `#dueño off` | Deja que el dueño use el bot en todos los chats o solo en los permitidos (viene encendido). También sirve `#owner` |
+| `#idioma es` / `#idioma en` | Cambia el idioma del bot a español o inglés. También sirve `#language` |
 | `#limite on` / `#limite off` | Activa o quita el límite de comandos para todos (viene apagado) |
 | `#s-links on` / `#s-links off` | Deja que los usuarios hagan stickers desde links o no (viene encendido) |
 | `#listagrupos` | Muestra los grupos donde está el bot |
@@ -157,6 +160,30 @@ chats privados.
 El número de `#permitir` y `#quitar` es el que aparece en `#listagrupos`.
 También puedes mandar `#permitir` o `#quitar` dentro del grupo, sin número.
 Si no hay grupos permitidos, el bot funciona en todos.
+
+Para que el bot solo funcione en un grupo y en tu chat privado, manda esto
+en tu chat privado, con el número de tu grupo:
+
+```
+#permitir 1
+#privado off
+#dueño off
+```
+
+Tu chat privado es el chat contigo mismo, o el tuyo con el bot si el bot usa
+otro número. Ahí el bot siempre te funciona.
+
+#### Cambiar el idioma
+
+El bot pregunta el idioma al abrirlo si todavía no has elegido uno. Si ya
+tenías el bot, te lo pregunta después de actualizar. Si no respondes en 60
+segundos, sigue en español y te lo vuelve a preguntar la próxima vez.
+
+Para cambiarlo después, manda `#idioma en` o `#idioma es`. Las respuestas
+cambian al momento, y los avisos de inicio, la próxima vez que abras el bot.
+Los nombres de los comandos son los mismos en los dos idiomas.
+
+Tu elección se guarda en `config/lang`.
 
 #### Cambiar el número del dueño
 
@@ -226,7 +253,7 @@ porque es lo que más protege el número de un bloqueo.
 
 Manda `#s` o `#s+a` seguido del link de un video, por ejemplo
 `#s https://vm.tiktok.com/...`. El bot baja el video, le quita los bordes
-negros y lo recorta en cuadrado. Si agregas `completo`, no lo recorta y el
+negros y lo recorta en cuadrado. Si agregas `completo` o `c`, no lo recorta y el
 video sale entero. Con `#s+a` el sticker lleva el sonido del video.
 
 Para elegir qué parte usar, agrega el tiempo: `#s+a <link> 0:15-0:25` usa solo
@@ -346,7 +373,8 @@ Si es de un link, puedes elegir solo una parte: `#s+a <link> 0:15-0:27`.
    pkg update -y && pkg upgrade -y -o Dpkg::Options::="--force-confnew" && pkg install -y git && git clone https://github.com/opgbl/botstickers ~/botstickers && cd ~/botstickers && bash start.sh
    ```
 
-   La primera vez tarda unos minutos, porque descarga todo lo que el bot necesita.
+   Primero elige el idioma: `1` español o `2` inglés. Después tarda unos
+   minutos, porque descarga todo lo que el bot necesita.
 3. Elige cómo vincular el bot: `1` con código o `2` con QR.
 4. El bot te pide tu número personal, el del dueño. Si elegiste código, antes
    te pide también el número que vas a vincular. Escribe los números todo
@@ -514,7 +542,8 @@ dispositivo vinculado").
    escribiste el comando. Si no cambiaste de carpeta, es
    `C:\Users\TuUsuario\botstickers`.
 
-4. Abre `iniciar.bat`. La primera vez instala las dependencias.
+4. Abre `iniciar.bat`. La primera vez te pide el idioma (`1` español o `2`
+   inglés) e instala las dependencias.
 5. Elige cómo vincular el bot: `1` con código o `2` con QR.
 6. El bot te pide tu número personal, el del dueño. Si elegiste código, antes
    te pide también el número que vas a vincular. Escribe los números todo

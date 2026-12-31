@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const logger = require('./logger');
+const { t } = require('./lang');
 
 // Estas claves cambian con casi cada mensaje, así que se guardan en lote en vez de esperar al disco en cada uno.
 // Las demás (pre-key, app-state...) se escriben al momento, porque perderlas rompería la sesión.
@@ -45,7 +46,7 @@ function flush() {
       await store.set(group(batch));
     } catch (error) {
       if (gen !== generation) return;
-      logger.warn(`No se pudieron guardar ${batch.size} claves, se reintenta: ${error?.message || error}`);
+      logger.warn(t(`No se pudieron guardar ${batch.size} claves, se reintenta: ${error?.message || error}`, `Couldn't save ${batch.size} keys, trying again: ${error?.message || error}`));
       for (const [key, value] of batch) if (!pending.has(key)) pending.set(key, value);
       schedule();
     } finally {
@@ -98,9 +99,9 @@ function useKeyWriteBehind(fileKeys) {
 // Borra las claves que se guardaron antes de filtrarlas
 async function removeSkippedKeyFiles(dir) {
   const names = await fs.promises.readdir(dir).catch(() => []);
-  const old = names.filter((n) => [...SKIPPED_TYPES].some((t) => n.startsWith(`${t}-`)));
+  const old = names.filter((n) => [...SKIPPED_TYPES].some((type) => n.startsWith(`${type}-`)));
   for (const n of old) await fs.promises.unlink(path.join(dir, n)).catch(() => {});
-  if (old.length) logger.info(`Se borraron ${old.length} claves de sesión que el bot no usa.`);
+  if (old.length) logger.info(t(`Se borraron ${old.length} claves de sesión que el bot no usa.`, `Deleted ${old.length} session keys the bot doesn't use.`));
 }
 
 // Se llama antes de borrar la carpeta de sesión, cuando las claves en espera ya no sirven.

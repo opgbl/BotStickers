@@ -5,6 +5,7 @@ const { sendReaction, filepathTemp, unwrapMessage } = require('../utils/common')
 const { execFfmpeg, FfmpegBusyError } = require('../utils/ffmpegQueue');
 const ffmpegPath = require('../utils/ffmpegBin').resolveFfmpegPath();
 const logger = require('../utils/logger');
+const { t } = require('../utils/lang');
 
 function getStickerTarget(message) {
   const m = unwrapMessage(message.message);
@@ -95,7 +96,7 @@ module.exports = {
     const chat = message.key.remoteJid;
 
     const target = getStickerTarget(message);
-    if (!target) return reply('*Sticker a imagen*\n\nResponde al sticker que deseas convertir con `#toimg`.');
+    if (!target) return reply(t('*Sticker a imagen*\n\nResponde al sticker que deseas convertir con `#toimg`.', '*Sticker to image*\n\nReply to the sticker you want to convert with `#toimg`.'));
 
     sendReaction(sock, message, '⏳');
 
@@ -103,16 +104,16 @@ module.exports = {
       const buffer = await downloadMediaMessage(target, 'buffer', {});
       if (!isWebp(buffer)) {
         await sendReaction(sock, message, '❌');
-        return reply('*⚠️ Sticker no compatible*\n\nEste tipo de sticker no se puede convertir en imagen.');
+        return reply(t('*⚠️ Sticker no compatible*\n\nEste tipo de sticker no se puede convertir en imagen.', '*⚠️ Unsupported sticker*\n\nThis type of sticker cannot be converted to an image.'));
       }
       const { image, jpegThumbnail, width, height } = await toJpeg(buffer);
       await sock.sendMessage(chat, { image, mimetype: 'image/jpeg', jpegThumbnail, width, height }, { quoted: message });
       await sendReaction(sock, message, '✅');
     } catch (err) {
       if (err instanceof FfmpegBusyError) return sendReaction(sock, message, '🕐');
-      logger.error('Error en #toimg: ' + err.message);
+      logger.error(t('Error en #toimg: ', 'Error in #toimg: ') + err.message);
       await sendReaction(sock, message, '❌');
-      reply('*❌ Conversión fallida*\n\nNo se pudo convertir el sticker en imagen.');
+      reply(t('*❌ Conversión fallida*\n\nNo se pudo convertir el sticker en imagen.', '*❌ Conversion failed*\n\nThe sticker could not be converted to an image.'));
     }
   },
 };

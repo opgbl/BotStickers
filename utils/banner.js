@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const { t } = require('./lang');
 const path = require('path');
 const { execFile } = require('child_process');
 const { resolveFfmpegPath } = require('./ffmpegBin');
@@ -15,7 +16,7 @@ function toolStatus(file, args) {
   return new Promise((resolve) => {
     execFile(file, args, { timeout: 15000 }, (err) => {
       if (!err) return resolve('OK');
-      resolve(err.code === 'ENOENT' ? 'no instalado' : 'sin respuesta');
+      resolve(err.code === 'ENOENT' ? t('no instalado', 'not installed') : t('sin respuesta', 'no response'));
     });
   });
 }
@@ -45,27 +46,30 @@ function baileysVersion() {
   try {
     return JSON.parse(read('node_modules', '@whiskeysockets', 'baileys', 'package.json')).version;
   } catch {
-    return 'no instalado';
+    return t('no instalado', 'not installed');
   }
 }
 
+const ownerEverywhere = () => getSetting('ownerEverywhere') !== false;
+
 function groupsText() {
-  if (getSetting('groups') === false) return 'Solo el dueño · Grupos desactivados';
+  if (getSetting('groups') === false) return ownerEverywhere() ? t('Solo el dueño · Grupos desactivados', 'Owner only · Groups turned off') : t('Desactivados', 'Turned off');
   const n = (getSetting('allowedGroups') || []).length;
-  if (!n) return 'Todos los grupos';
-  return n === 1 ? '1 grupo permitido' : `${n} grupos permitidos`;
+  if (!n) return t('Todos los grupos', 'All groups');
+  return n === 1 ? t('1 grupo permitido', '1 allowed group') : t(`${n} grupos permitidos`, `${n} allowed groups`);
 }
 
 function privateText() {
-  return getSetting('private') === false ? 'Solo el dueño · Privados desactivados' : 'Todos los usuarios';
+  if (getSetting('private') !== false) return t('Todos los usuarios', 'All users');
+  return ownerEverywhere() ? t('Solo el dueño · Privados desactivados', 'Owner only · Private chats turned off') : t('Solo el chat del dueño', 'Only the owner\'s chat');
 }
 
 function linksText() {
-  return getSetting('links') === false ? 'Solo el dueño · Links desactivados' : 'Todos los usuarios';
+  return getSetting('links') === false ? t('Solo el dueño · Links desactivados', 'Owner only · Links turned off') : t('Todos los usuarios', 'All users');
 }
 
 function limitsText() {
-  return getSetting('rateLimit') === false ? '10 comandos / 10 s por persona' : 'Activados';
+  return getSetting('rateLimit') === false ? t('10 comandos / 10 s por persona', '10 commands / 10 s per person') : t('Activados', 'Turned on');
 }
 
 async function printBanner() {
@@ -77,7 +81,7 @@ async function printBanner() {
   const bar = (text) => paint('2', text);
   const status = (text) => text
     .replace(/\bOK\b/g, paint('32', 'OK'))
-    .replace(/no instalado|sin respuesta/g, (m) => paint('33', m));
+    .replace(/no instalado|sin respuesta|not installed|no response/g, (m) => paint('33', m));
   const row = (label, value) => wrap(value, columns && columns - 18)
     .map((part, i) => `${bar('│')} ${(i ? '' : label).padEnd(16)}${status(part)}`);
   const title = wrap(`BotStickers${version()}`, columns && columns - 3)
@@ -86,12 +90,13 @@ async function printBanner() {
     ...title,
     ...row('Runtime', `Node ${process.versions.node}`),
     ...row('Baileys', baileysVersion()),
-    ...row('Motores', `ffmpeg: ${ffmpeg} · yt-dlp: ${ytDlp}`),
-    `${bar('├─')} Configuración`,
-    ...row('Grupos', groupsText()),
-    ...row('Privados', privateText()),
-    ...row('Límites', limitsText()),
-    ...row('Stickers links', linksText()),
+    ...row(t('Motores', 'Tools'), `ffmpeg: ${ffmpeg} · yt-dlp: ${ytDlp}`),
+    `${bar('├─')} ${t('Configuración', 'Settings')}`,
+    ...row(t('Grupos', 'Groups'), groupsText()),
+    ...row(t('Privados', 'Private chats'), privateText()),
+    ...row(t('Dueño', 'Owner'), ownerEverywhere() ? t('Todos los chats', 'All chats') : t('Solo chats permitidos', 'Only allowed chats')),
+    ...row(t('Límites', 'Limits'), limitsText()),
+    ...row(t('Stickers links', 'Link stickers'), linksText()),
     bar(`╰${'─'.repeat(Math.max(10, Math.min(38, (columns || 39) - 1)))}`),
     '',
   ].join('\n'));

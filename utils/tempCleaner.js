@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const logger = require('./logger');
+const { t } = require('./lang');
 
 const TEMP_DIR = path.join(__dirname, '..', 'temp');
 const MAX_AGE = 2 * 60 * 60 * 1000;
@@ -23,10 +24,10 @@ function runCleanup() {
       files++;
       bytes += st.isDirectory() ? 0 : st.size;
     } catch (e) {
-      if (e.code !== 'ENOENT') logger.warn(`[tempCleaner] No se pudo borrar ${full}: ${e.message}`);
+      if (e.code !== 'ENOENT') logger.warn(t(`[tempCleaner] No se pudo borrar ${full}: ${e.message}`, `[tempCleaner] Couldn't delete ${full}: ${e.message}`));
     }
   }
-  if (files) logger.info(`[tempCleaner] Eliminados ${files} temporales (${(bytes / 1048576).toFixed(1)} MB).`);
+  if (files) logger.info(t(`[tempCleaner] Eliminados ${files} temporales (${(bytes / 1048576).toFixed(1)} MB).`, `[tempCleaner] Deleted ${files} temporary files (${(bytes / 1048576).toFixed(1)} MB).`));
 }
 
 function startTempCleaner() {

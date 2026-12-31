@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const { t } = require('./lang');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -52,5 +53,5 @@ try {
 } catch {
   ok = false;
 }
-if (ok) console.log('Los archivos del bot se habían copiado a mano. Se corrigió la instalación.');
+if (ok) console.log(t('Los archivos del bot se habían copiado a mano. Se corrigió la instalación.', 'The bot\'s files had been copied by hand. The installation was fixed.'));
 process.exit(ok ? 0 : 1);

@@ -2,17 +2,18 @@ const { downloadContentFromMessage } = require('../utils/baileys');
 const webpmux = require('node-webpmux');
 const { getMessageContent, unwrapMessage } = require('../utils/common');
 const logger = require('../utils/logger');
+const { t } = require('../utils/lang');
 const { sendSoundSticker, findSoundStickerAudio } = require('../utils/soundSticker');
 const zlib = require('zlib');
 
 const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
+  const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
     let c = i;
     for (let j = 0; j < 8; j++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
-    t[i] = c;
+    table[i] = c;
   }
-  return t;
+  return table;
 })();
 
 function crc32(buf) {
@@ -28,7 +29,7 @@ function modifyWasMetadata(originalBuf, newName, newPublisher) {
   for (let i = buf.length - 22; i >= 0; i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocdOffset = i; break; }
   }
-  if (eocdOffset < 0) throw new Error('EOCD no encontrado — no es un ZIP válido');
+  if (eocdOffset < 0) throw new Error(t('EOCD no encontrado — no es un ZIP válido', 'EOCD not found — not a valid ZIP'));
 
   const cdOffset = buf.readUInt32LE(eocdOffset + 16);
   const cdSize   = buf.readUInt32LE(eocdOffset + 12);
@@ -37,7 +38,7 @@ function modifyWasMetadata(originalBuf, newName, newPublisher) {
   const cdEntries = [];
   let cdPos = cdOffset;
   for (let i = 0; i < cdCount; i++) {
-    if (buf.readUInt32LE(cdPos) !== 0x02014b50) throw new Error('CD entry inválida en ' + cdPos);
+    if (buf.readUInt32LE(cdPos) !== 0x02014b50) throw new Error(t('CD entry inválida en ', 'Invalid CD entry at ') + cdPos);
     const fnLen      = buf.readUInt16LE(cdPos + 28);
     const extraLen   = buf.readUInt16LE(cdPos + 30);
     const commentLen = buf.readUInt16LE(cdPos + 32);
@@ -56,7 +57,7 @@ function modifyWasMetadata(originalBuf, newName, newPublisher) {
   }
 
   const target = cdEntries.find(e => e.filename.includes('overridden_metadata'));
-  if (!target) throw new Error('overridden_metadata no encontrado en el ZIP');
+  if (!target) throw new Error(t('overridden_metadata no encontrado en el ZIP', 'overridden_metadata not found in the ZIP'));
 
   const lhOffset   = target.localOffset;
   const lhFlags    = buf.readUInt16LE(lhOffset + 6);
@@ -157,7 +158,7 @@ async function downloadAudio(audioMsg) {
     const buf = Buffer.concat(chunks);
     return buf.length ? buf : null;
   } catch (e) {
-    logger.warn(`[s-name] No se pudo bajar el audio del sticker: ${e.message}`);
+    logger.warn(t(`[s-name] No se pudo bajar el audio del sticker: ${e.message}`, `[s-name] Couldn't download the sticker audio: ${e.message}`));
     return null;
   }
 }
@@ -186,12 +187,12 @@ const handler = async (message, sock, reply) => {
 
   const stickerMsg = resolveQuotedSticker(message);
   if (!stickerMsg) {
-    return reply('*Personalizar sticker*\n\nResponde a un sticker con:\n`#s-name "paquete" "autor"`\n\n*Sin autor:*\n`#s-name "paquete"`');
+    return reply(t('*Personalizar sticker*\n\nResponde a un sticker con:\n`#s-name "paquete" "autor"`\n\n*Sin autor:*\n`#s-name "paquete"`', '*Customize a sticker*\n\nReply to a sticker with:\n`#s-name "pack" "author"`\n\n*Without an author:*\n`#s-name "pack"`'));
   }
 
   const match = body.match(/^#s-name\s+[“"]([^“”"]+)[”"](?:\s+[“"]([^“”"]+)[”"])?/i);
   if (!match) {
-    return reply('*ⓘ Uso del comando*\n\n› Formato: `#s-name "paquete" "autor"`\n› Ejemplo: `#s-name "mis stickers" "mi nombre"`\n› Sin autor: `#s-name "mis stickers"`');
+    return reply(t('*ⓘ Uso del comando*\n\n› Formato: `#s-name "paquete" "autor"`\n› Ejemplo: `#s-name "mis stickers" "mi nombre"`\n› Sin autor: `#s-name "mis stickers"`', '*ⓘ How to use it*\n\n› Format: `#s-name "pack" "author"`\n› Example: `#s-name "my stickers" "my name"`\n› Without an author: `#s-name "my stickers"`'));
   }
 
   const newName      = match[1];
@@ -199,7 +200,7 @@ const handler = async (message, sock, reply) => {
 
   try {
     const { buf, meta: origMeta } = await downloadSticker(stickerMsg);
-    if (!buf || !buf.length) return reply('*❌ Error de descarga*\n\nNo se pudo descargar el sticker.');
+    if (!buf || !buf.length) return reply(t('*❌ Error de descarga*\n\nNo se pudo descargar el sticker.', '*❌ Download error*\n\nThe sticker could not be downloaded.'));
 
     let resultBuf;
     let sendMimetype;
@@ -216,7 +217,7 @@ const handler = async (message, sock, reply) => {
       resultBuf    = await img.save(null);
       sendMimetype = 'image/webp';
     } else {
-      return reply('*⚠️ Formato no reconocido*\n\nNo se reconoce el formato del sticker.');
+      return reply(t('*⚠️ Formato no reconocido*\n\nNo se reconoce el formato del sticker.', '*⚠️ Unrecognized format*\n\nThe sticker format is not recognized.'));
     }
 
     const height     = origMeta?.height || 512;
@@ -236,7 +237,7 @@ const handler = async (message, sock, reply) => {
         } catch (e) {
           // Baileys rechaza audios de más de 1 MB o 30 s, en ese caso se envía sin sonido
           if (e?.output?.statusCode !== 400) throw e;
-          logger.warn(`[s-name] Se envía sin sonido: ${e.message}`);
+          logger.warn(t(`[s-name] Se envía sin sonido: ${e.message}`, `[s-name] Sending it without sound: ${e.message}`));
         }
       }
     }
@@ -251,7 +252,7 @@ const handler = async (message, sock, reply) => {
 
   } catch (e) {
     logger.error(`[s-name] ${e.stack || e.message}`);
-    reply('*❌ Error al personalizar*\n\nNo se pudo cambiar el nombre del sticker.');
+    reply(t('*❌ Error al personalizar*\n\nNo se pudo cambiar el nombre del sticker.', '*❌ Customization error*\n\nThe sticker name could not be changed.'));
   }
 };
 
